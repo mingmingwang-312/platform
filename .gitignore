@@ -25,3 +25,25 @@ replay_pid*
 
 # Kotlin Gradle plugin data, see https://kotlinlang.org/docs/whatsnew20.html#new-directory-for-kotlin-data-in-gradle-projects
 .kotlin/
+
+# Gradle wrapper jar must be committed
+!backend/gradle/wrapper/gradle-wrapper.jar
+
+# Gradle / Kotlin
+.gradle/
+backend/build/
+.kotlin/
+
+# App runtime data (H2 DB, uploaded photos)
+backend/data/
+backend/uploads/
+
+# Frontend
+node_modules/
+frontend/dist/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

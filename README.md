@@ -1,4 +1,4 @@
-# 소모임 (가칭)
+# Gruping
 
 200명 넘는 단톡방에서 20~50명짜리 작은 모임을 열 때, 참석 체크용 단톡방을 또 만들지 않고
 링크 하나로 공지·참석 체크·사진·투표를 한곳에서 하는 모바일 웹입니다.
@@ -21,7 +21,7 @@
 - 모임 끝내기(직접 또는 자동 종료) → 지난 모임으로 보관, 방장은 모임 지우기 가능
 - 왼쪽 드로어에서 모임 사이 이동
 
-서비스 이름은 `frontend/src/config.js`의 `APP_NAME`과 `frontend/index.html`의 `<title>`에서 바꿉니다.
+서비스 이름(Gruping)은 `frontend/src/config.js`의 `APP_NAME`과 `frontend/index.html`의 `<title>`에서 바꿉니다.
 
 ## 실행 방법
 

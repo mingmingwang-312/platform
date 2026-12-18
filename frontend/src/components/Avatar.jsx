@@ -1,15 +1,30 @@
-const palette = ['#e8590c', '#2b8a3e', '#1971c2', '#9c36b5', '#c2255c', '#0c8599', '#5f3dc4']
-
-export default function Avatar({ user, size = 32 }) {
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.42) }
-  if (user?.avatarUrl) {
-    return <img className="avatar" src={user.avatarUrl} alt="" style={style} />
+export default function Avatar({ user, size = 36, square = false }) {
+  const style = {
+    width: size,
+    height: size,
+    borderRadius: square ? 10 : '50%',
+    background: user?.color ?? '#E6E3DC',
+    fontSize: Math.round(size * 0.4),
   }
-  const name = user?.displayName || user?.username || '?'
-  const color = palette[(user?.id ?? 0) % palette.length]
+  if (user?.profileImageUrl) {
+    return <img className="avatar" src={user.profileImageUrl} alt="" style={style} />
+  }
+  const letter = !user?.name ? '' : user.guest && /^[ㄱ-ㅎㅏ-ㅣ?.!~]+$/.test(user.name) ? '?' : user.name[0]
   return (
-    <span className="avatar avatar-fallback" style={{ ...style, background: color }} aria-hidden="true">
-      {name.slice(0, 1).toUpperCase()}
+    <span className="avatar" style={style} aria-hidden="true">
+      {letter}
+    </span>
+  )
+}
+
+export function AvatarStack({ users = [], size = 26 }) {
+  return (
+    <span className="avatar-stack">
+      {users.slice(0, 3).map((u, i) => (
+        <span key={u?.id ?? i} style={{ marginLeft: i ? -8 : 0 }}>
+          <Avatar user={u} size={size} />
+        </span>
+      ))}
     </span>
   )
 }

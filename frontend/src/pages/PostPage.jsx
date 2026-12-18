@@ -1,105 +1,80 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
-import { useAuth } from '../auth.jsx'
-import Avatar from '../components/Avatar.jsx'
-import { PostHeader } from '../components/PostCard.jsx'
+import Comments from '../components/Comments.jsx'
+import { MoreIcon, PinIcon, CommentIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
-import LikeButton, { useLikeToggle } from '../components/LikeButton.jsx'
-import { timeAgo } from '../time.js'
+import Poll from '../components/Poll.jsx'
+import { AuthorLine, LikeButton } from '../components/PostCard.jsx'
+import RichText from '../components/RichText.jsx'
+import Sheet, { SheetAction } from '../components/Sheet.jsx'
+import { useToast } from '../components/Toast.jsx'
+import TopBar from '../components/TopBar.jsx'
+import { mapSearchUrl, timeAgo } from '../format.js'
+import { NoticeBody } from './NoticePage.jsx'
 
 export default function PostPage() {
-  const { id } = useParams()
-  const { user } = useAuth()
+  const { postId } = useParams()
   const navigate = useNavigate()
+  const toast = useToast()
   const [post, setPost] = useState(null)
-  const [comments, setComments] = useState([])
-  const [text, setText] = useState('')
+  const [group, setGroup] = useState(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [menu, setMenu] = useState(false)
 
   useEffect(() => {
-    setPost(null)
-    setError('')
-    Promise.all([api.post(id), api.comments(id)])
-      .then(([p, c]) => { setPost(p); setComments(c) })
-      .catch((e) => setError(e.message))
-  }, [id])
+    api.post(postId).then((p) => {
+      setPost(p)
+      api.group(p.groupId).then(setGroup).catch(() => {})
+    }).catch((e) => setError(e.message))
+  }, [postId])
 
-  const toggleLike = useLikeToggle(post ?? {}, setPost)
-
-  if (error && !post) return <p className="empty">{error}</p>
-  if (!post) return <div className="spinner" />
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!text.trim()) return
-    setBusy(true)
+  const remove = async () => {
+    setMenu(false)
+    if (!confirm('글을 지울까요?')) return
     try {
-      const c = await api.addComment(post.id, text)
-      setComments([...comments, c])
-      setPost({ ...post, commentCount: post.commentCount + 1 })
-      setText('')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
+      await api.deletePost(post.id)
+      navigate(`/g/${post.groupId}`, { replace: true })
+    } catch (e) {
+      toast(e.message)
     }
   }
 
-  const removeComment = async (commentId) => {
-    await api.deleteComment(commentId)
-    setComments(comments.filter((c) => c.id !== commentId))
-    setPost({ ...post, commentCount: post.commentCount - 1 })
-  }
+  if (error) return <div className="page"><TopBar title="" /><div className="empty-page">{error}</div></div>
+  if (!post) return <div className="page"><TopBar title="" /><div className="loading" /></div>
 
-  const hasImages = post.imageUrls.length > 0
-
+  const notice = post.type === 'NOTICE'
   return (
-    <article className={`card post-detail ${hasImages ? '' : 'no-image'}`}>
-      {hasImages && <div className="post-detail-media"><ImageCarousel urls={post.imageUrls} onDoubleClick={() => toggleLike(true)} /></div>}
-      <div className="post-detail-side">
-        <PostHeader post={post} onChange={setPost} onDelete={() => navigate(`/u/${post.author.username}`)} />
-        <div className="comment-list">
-          {post.content && (
-            <div className="comment">
-              <Avatar user={post.author} size={30} />
-              <div>
-                <p><Link to={`/u/${post.author.username}`} className="strong">{post.author.username}</Link> <span className="pre">{post.content}</span></p>
-                <span className="muted small">{timeAgo(post.createdAt)}</span>
-              </div>
+    <div className="page">
+      <TopBar title={group?.name ?? ''} right={post.canEdit && <button className="icon-btn" aria-label="글 메뉴" onClick={() => setMenu(true)}><MoreIcon /></button>} />
+      <main className="col gap-16 post-main">
+        {notice ? (
+          <NoticeBody post={post} setPost={setPost} group={group} />
+        ) : (
+          <article className="col gap-10">
+            <div className="pad-x"><AuthorLine author={post.author} sub={`${timeAgo(post.createdAt)}${post.type === 'POLL' ? ' · 투표' : ''}`} /></div>
+            {post.title && <h2 className="pad-x post-title">{post.title}</h2>}
+            <ImageCarousel urls={post.images} />
+            {post.body && <RichText className="pad-x post-body" text={post.body} />}
+            {post.places[0] && (
+              <a className="pad-x small muted place-chip" href={mapSearchUrl(post.places[0])} target="_blank" rel="noreferrer">
+                <PinIcon width={14} height={14} />{post.places[0].name}
+              </a>
+            )}
+            {post.poll && <div className="pad-x"><Poll post={post} onChange={setPost} /></div>}
+            <div className="pad-x actions">
+              <LikeButton post={post} onChange={setPost} />
+              <span className="action-btn"><CommentIcon />{post.commentCount}</span>
             </div>
-          )}
-          {comments.map((c) => (
-            <div className="comment" key={c.id}>
-              <Avatar user={c.author} size={30} />
-              <div>
-                <p><Link to={`/u/${c.author.username}`} className="strong">{c.author.username}</Link> <span className="pre">{c.content}</span></p>
-                <span className="muted small">
-                  {timeAgo(c.createdAt)}
-                  {(user?.id === c.author.id || user?.id === post.author.id) && (
-                    <> · <button className="link-btn" onClick={() => removeComment(c.id)}>삭제</button></>
-                  )}
-                </span>
-              </div>
-            </div>
-          ))}
-          {comments.length === 0 && <p className="muted small comment-empty">아직 댓글이 없어요. 첫 댓글을 남겨 보세요.</p>}
-        </div>
-        <div className="post-detail-footer">
-          <div className="post-actions"><LikeButton liked={post.likedByMe} onClick={toggleLike} /></div>
-          <p className="post-likes">좋아요 {post.likeCount.toLocaleString()}개</p>
-          {user ? (
-            <form className="comment-form" onSubmit={submit}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기…" maxLength={500} />
-              <button className="link-btn strong" disabled={busy || !text.trim()}>게시</button>
-            </form>
-          ) : (
-            <p className="muted small"><Link to="/login">로그인</Link>하고 댓글을 남겨 보세요.</p>
-          )}
-          {error && <p className="form-error">{error}</p>}
-        </div>
-      </div>
-    </article>
+          </article>
+        )}
+        <Comments postId={post.id} canWrite={!group?.ended} />
+        {group && <Link to={`/g/${group.id}`} className="pad-x text-14 link">{group.name}(으)로 돌아가기</Link>}
+      </main>
+      <Sheet open={menu} onClose={() => setMenu(false)} title="글">
+        {notice && <SheetAction onClick={() => navigate(`/g/${post.groupId}/write?edit=${post.id}`)}>수정</SheetAction>}
+        <SheetAction danger onClick={remove}>삭제</SheetAction>
+      </Sheet>
+    </div>
   )
 }

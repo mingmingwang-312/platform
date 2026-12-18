@@ -1,106 +1,73 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { api } from '../api.js'
-import { useAuth } from '../auth.jsx'
-import { timeAgo } from '../time.js'
+import { roleLabel, timeAgo, shortDate } from '../format.js'
 import Avatar from './Avatar.jsx'
+import { CommentIcon, HeartIcon, PinIcon } from './Icons.jsx'
 import ImageCarousel from './ImageCarousel.jsx'
-import { CommentIcon, MoreIcon } from './Icons.jsx'
-import LikeButton, { useLikeToggle } from './LikeButton.jsx'
+import Poll from './Poll.jsx'
+import RichText from './RichText.jsx'
 
-export function PostHeader({ post, onChange, onDelete }) {
-  const { user } = useAuth()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(post.content)
-  const [error, setError] = useState('')
-  const isMine = user?.id === post.author.id
-
-  const save = async () => {
-    try {
-      onChange(await api.updatePost(post.id, draft))
-      setEditing(false)
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
-  const remove = async () => {
-    setMenuOpen(false)
-    if (!window.confirm('이 게시물을 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return
-    await api.deletePost(post.id)
-    onDelete?.(post.id)
-  }
-
+export function AuthorLine({ author, sub }) {
   return (
-    <>
-      <div className="post-header">
-        <Link to={`/u/${post.author.username}`} className="post-author">
-          <Avatar user={post.author} size={34} />
-          <span className="post-author-name">{post.author.username}</span>
-        </Link>
-        <span className="post-time">· {timeAgo(post.createdAt)}</span>
-        {isMine && (
-          <div className="menu">
-            <button className="icon-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="게시물 메뉴"><MoreIcon /></button>
-            {menuOpen && (
-              <div className="menu-pop" onMouseLeave={() => setMenuOpen(false)}>
-                <button onClick={() => { setEditing(true); setDraft(post.content); setMenuOpen(false) }}>수정</button>
-                <button className="danger" onClick={remove}>삭제</button>
-              </div>
-            )}
-          </div>
-        )}
+    <div className="author-line">
+      <Avatar user={author.user} size={36} />
+      <div className="col grow">
+        <span className="strong small-14">
+          {author.user.name}
+          {author.role && author.role !== 'MEMBER' && <span className="role-tag">{roleLabel(author.role)}</span>}
+        </span>
+        <span className="small muted">{sub}</span>
       </div>
-      {editing && (
-        <div className="post-edit">
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={2000} autoFocus />
-          {error && <p className="form-error">{error}</p>}
-          <div className="row-end">
-            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>취소</button>
-            <button className="btn btn-primary btn-sm" onClick={save}>저장</button>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   )
 }
 
-export default function PostCard({ post, onChange, onDelete }) {
-  const navigate = useNavigate()
-  const toggleLike = useLikeToggle(post, onChange)
-  const [expanded, setExpanded] = useState(false)
-  const long = post.content.length > 120
-
+export function LikeButton({ post, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const toggle = async (e) => {
+    e.stopPropagation()
+    if (busy) return
+    setBusy(true)
+    const next = { ...post, liked: !post.liked, likeCount: post.likeCount + (post.liked ? -1 : 1) }
+    onChange(next)
+    try {
+      post.liked ? await api.unlike(post.id) : await api.like(post.id)
+    } catch {
+      onChange(post)
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <article className="post-card">
-      <PostHeader post={post} onChange={onChange} onDelete={onDelete} />
-      <ImageCarousel urls={post.imageUrls} onDoubleClick={() => toggleLike(true)} />
-      {!post.imageUrls.length && <p className="post-text-only">{post.content}</p>}
-      <div className="post-actions">
-        <LikeButton liked={post.likedByMe} onClick={toggleLike} />
-        <button className="icon-btn" onClick={() => navigate(`/p/${post.id}`)} aria-label="댓글 보기"><CommentIcon /></button>
-      </div>
-      <div className="post-body">
-        {post.likeCount > 0 && <p className="post-likes">좋아요 {post.likeCount.toLocaleString()}개</p>}
-        {post.imageUrls.length > 0 && post.content && (
-          <p className="post-caption">
-            <Link to={`/u/${post.author.username}`} className="strong">{post.author.username}</Link>{' '}
-            {long && !expanded ? (
-              <>
-                {post.content.slice(0, 120)}…{' '}
-                <button className="link-btn" onClick={() => setExpanded(true)}>더 보기</button>
-              </>
-            ) : (
-              post.content
-            )}
-          </p>
-        )}
-        {post.commentCount > 0 ? (
-          <Link to={`/p/${post.id}`} className="muted">댓글 {post.commentCount}개 모두 보기</Link>
-        ) : (
-          <Link to={`/p/${post.id}`} className="muted">댓글 달기…</Link>
-        )}
+    <button className={`action-btn ${post.liked ? 'liked' : ''}`} onClick={toggle} aria-pressed={post.liked} aria-label={`좋아요 ${post.likeCount}`}>
+      <HeartIcon filled={post.liked} />{post.likeCount}
+    </button>
+  )
+}
+
+export default function PostCard({ post, onChange }) {
+  const navigate = useNavigate()
+  const open = () => navigate(`/p/${post.id}`)
+  const isPoll = post.type === 'POLL'
+  const sub = isPoll
+    ? `${timeAgo(post.createdAt)} · 투표${post.poll?.deadline ? ` · ${shortDate(post.poll.deadline).split(' ')[0]} 마감` : ''}`
+    : timeAgo(post.createdAt)
+  return (
+    <article className="post-card" onClick={open}>
+      <div className="pad-x"><AuthorLine author={post.author} sub={sub} /></div>
+      {isPoll && <h3 className="pad-x post-title">{post.title}</h3>}
+      {post.images.length > 0 && <div onClick={(e) => e.stopPropagation()}><ImageCarousel urls={post.images} /></div>}
+      {post.body && <RichText className="pad-x post-body" text={post.body} />}
+      {post.places.length > 0 && (
+        <span className="pad-x small muted place-chip"><PinIcon width={14} height={14} />{post.places[0].name}</span>
+      )}
+      {isPoll && <div className="pad-x"><Poll post={post} onChange={onChange} /></div>}
+      <div className="pad-x actions">
+        <LikeButton post={post} onChange={onChange} />
+        <button className="action-btn" onClick={(e) => { e.stopPropagation(); open() }} aria-label={`댓글 ${post.commentCount}`}>
+          <CommentIcon />{post.commentCount}
+        </button>
       </div>
     </article>
   )

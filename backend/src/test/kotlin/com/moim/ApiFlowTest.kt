@@ -1,0 +1,160 @@
+package com.moim
+
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ApiFlowTest {
+
+    @Autowired lateinit var mockMvc: MockMvc
+    @Autowired lateinit var objectMapper: ObjectMapper
+
+    private val png = byteArrayOf(
+        0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    )
+
+    private fun json(r: ResultActionsDsl): JsonNode = objectMapper.readTree(r.andReturn().response.contentAsString)
+
+    private fun guest(name: String): String =
+        json(mockMvc.post("/api/auth/guest") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"$name"}"""
+        }.andExpect { status { isCreated() } })["token"].asString()
+
+    private fun postJson(url: String, token: String, body: String = "{}") = mockMvc.post(url) {
+        contentType = MediaType.APPLICATION_JSON
+        content = body
+        header("Authorization", "Bearer $token")
+    }
+
+    private fun putJson(url: String, token: String, body: String) = mockMvc.put(url) {
+        contentType = MediaType.APPLICATION_JSON
+        content = body
+        header("Authorization", "Bearer $token")
+    }
+
+    private fun getAuth(url: String, token: String) = mockMvc.get(url) { header("Authorization", "Bearer $token") }
+
+    @Test
+    fun meetupFlow() {
+        val minji = guest("민지")
+        val jihoon = guest("지훈")
+        val sua = guest("수아")
+        val dd = guest("ㅇㅇ")
+
+        // 로그인 없이 모임 만들기는 401
+        mockMvc.post("/api/groups") { contentType = MediaType.APPLICATION_JSON; content = "{}" }
+            .andExpect { status { isUnauthorized() } }
+
+        // 정원은 100명까지
+        postJson("/api/groups", minji, """{"name":"볼링","capacity":150}""").andExpect { status { isBadRequest() } }
+
+        val group = json(postJson("/api/groups", minji, """{"name":"강남 볼링 소모임","intro":"초보 환영","capacity":3,"autoEndAt":"2099-12-28T23:59"}""")
+            .andExpect { status { isCreated() } })
+        val gid = group["id"].asLong()
+        val code = group["inviteCode"].asString()
+        assertEquals("OWNER", group["myRole"].asString())
+
+        // 일정 공지 (방장)
+        val notice = json(postJson("/api/groups/$gid/posts", minji, """
+            {"type":"NOTICE","title":"12월 연말 볼링","body":"레인 4개 예약","eventAt":"2099-12-21T19:00",
+             "places":[{"label":"1차","name":"강남 볼링장","address":"서울 강남구 테헤란로 1"},{"label":"2차","name":"고깃집"}],
+             "attendanceEnabled":true}
+        """.trimIndent()).andExpect { status { isCreated() } })
+        val nid = notice["id"].asLong()
+        assertEquals(1, notice["attendance"]["going"].asInt())
+
+        // 초대 링크 미리보기는 로그인 없이 볼 수 있음
+        val preview = json(mockMvc.get("/api/invites/$code").andExpect { status { isOk() } })
+        assertEquals("강남 볼링 소모임", preview["name"].asString())
+        assertEquals("강남 볼링장", preview["next"]["placeName"].asString())
+
+        // 링크로 들어오면 참석 체크
+        val joined = json(postJson("/api/invites/$code/join", jihoon).andExpect { status { isOk() } })
+        assertEquals("ACTIVE", joined["status"].asString())
+        assertTrue(joined["attending"].asBoolean())
+        postJson("/api/invites/$code/join", sua)
+        // 정원(3) 다 참 → 네 번째는 들어오지만 참석 체크는 안 됨
+        val fourth = json(postJson("/api/invites/$code/join", dd))
+        assertEquals(false, fourth["attending"].asBoolean())
+        putJson("/api/posts/$nid/attendance", dd, """{"status":"GOING"}""").andExpect { status { isConflict() } }
+
+        // 못 가요 → 자리 생김 → 참석 가능
+        putJson("/api/posts/$nid/attendance", sua, """{"status":"NOT_GOING"}""").andExpect { status { isOk() } }
+        putJson("/api/posts/$nid/attendance", dd, """{"status":"GOING"}""")
+            .andExpect { status { isOk() }; jsonPath("$.attendance.going") { value(3) } }
+
+        // 멤버는 공지를 못 올림
+        postJson("/api/groups/$gid/posts", sua, """{"type":"NOTICE","title":"x"}""").andExpect { status { isForbidden() } }
+
+        // 사진 + @태그 게시글
+        val urls = json(mockMvc.multipart("/api/uploads") {
+            file(MockMultipartFile("images", "a.png", "image/png", png))
+            header("Authorization", "Bearer $jihoon")
+        }.andExpect { status { isCreated() } })["urls"]
+        val photoPost = json(postJson("/api/groups/$gid/posts", jihoon,
+            """{"body":"@수아 볼링공 가져와도 된대요","imageUrls":["${urls[0].asString()}"]}""").andExpect { status { isCreated() } })
+        val mentionFeed = json(getAuth("/api/groups/$gid/posts?filter=mention", sua))
+        assertEquals(photoPost["id"].asLong(), mentionFeed[0]["id"].asLong())
+        assertEquals(1, json(getAuth("/api/groups/$gid/posts?filter=photo", sua)).size())
+        val suaNotes = json(getAuth("/api/notifications", sua))
+        assertTrue(suaNotes.any { it["type"].asString() == "MENTION" })
+
+        // 투표 (방장)
+        val poll = json(postJson("/api/groups/$gid/posts", minji, """{"type":"POLL","title":"2차 어디로?","pollOptions":["고깃집","호프집"]}"""))
+        val opt = poll["poll"]["options"][0]["id"].asLong()
+        putJson("/api/posts/${poll["id"].asLong()}/vote", sua, """{"optionId":$opt}""")
+            .andExpect { jsonPath("$.poll.voters") { value(1) }; jsonPath("$.poll.myOptionId") { value(opt) } }
+
+        // 댓글
+        postJson("/api/posts/${photoPost["id"].asLong()}/comments", sua, """{"body":"좋아요!"}""").andExpect { status { isCreated() } }
+
+        // 다음 일정 공지 → 이전 일정은 지난 일정으로
+        postJson("/api/groups/$gid/posts", minji, """{"type":"NOTICE","title":"1월 신년 볼링","eventAt":"2100-01-11T18:00","attendanceEnabled":true}""")
+        val archived = json(getAuth("/api/groups/$gid/notices?archived=true", minji))
+        assertEquals(nid, archived[0]["id"].asLong())
+        val g2 = json(getAuth("/api/groups/$gid", minji))
+        assertEquals("1월 신년 볼링", g2["next"]["title"].asString())
+        assertEquals(1, g2["notices"].size())
+
+        // 승인 필요 모임
+        val g3 = json(postJson("/api/groups", minji, """{"name":"러닝","approvalRequired":true}"""))
+        val code3 = g3["inviteCode"].asString()
+        assertEquals("PENDING", json(postJson("/api/invites/$code3/join", sua))["status"].asString())
+        getAuth("/api/groups/${g3["id"].asLong()}", sua).andExpect { status { isForbidden() } }
+        val members = json(getAuth("/api/groups/${g3["id"].asLong()}/members", minji))
+        assertEquals(1, members["pending"].size())
+        postJson("/api/groups/${g3["id"].asLong()}/members/${members["pending"][0]["user"]["id"].asLong()}/approve", minji)
+            .andExpect { status { isNoContent() } }
+        getAuth("/api/groups/${g3["id"].asLong()}", sua).andExpect { status { isOk() } }
+
+        // 게스트에게 메시지
+        val ddId = json(getAuth("/api/me", dd))["id"].asLong()
+        postJson("/api/groups/$gid/members/$ddId/message", minji, """{"body":"누구신지 알려주세요","askProfile":true}""")
+            .andExpect { status { isCreated() } }
+        assertEquals(1, json(getAuth("/api/me/unread", dd))["messages"].asInt())
+
+        // 모임 종료 → 지난 모임으로
+        postJson("/api/groups/$gid/end", minji).andExpect { status { isNoContent() } }
+        val mine = json(getAuth("/api/groups", minji))
+        assertEquals(1, mine["ended"].size())
+        postJson("/api/groups/$gid/posts", minji, """{"body":"x"}""").andExpect { status { isForbidden() } }
+    }
+}

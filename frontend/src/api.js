@@ -1,5 +1,5 @@
-// Kotlin 서버와 통신하는 얇은 fetch 래퍼
-const TOKEN_KEY = 'snapfeed.token'
+// Kotlin 서버와 통신하는 fetch 래퍼
+const TOKEN_KEY = 'moim.token'
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -33,31 +33,64 @@ async function request(method, path, body) {
 }
 
 const qs = (params) => {
-  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null)).toString()
+  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
   return s ? `?${s}` : ''
 }
 
 export const api = {
-  signup: (username, password, displayName) => request('POST', '/api/auth/signup', { username, password, displayName }),
-  login: (username, password) => request('POST', '/api/auth/login', { username, password }),
+  config: () => request('GET', '/api/config'),
+  guest: (name) => request('POST', '/api/auth/guest', { name }),
+  kakaoUrl: (redirectUri) => request('GET', `/api/auth/kakao/url${qs({ redirectUri })}`),
+  kakaoLogin: (code, redirectUri) => request('POST', '/api/auth/kakao', { code, redirectUri }),
   logout: () => request('POST', '/api/auth/logout'),
-  me: () => request('GET', '/api/auth/me'),
+  me: () => request('GET', '/api/me'),
+  updateMe: (name) => request('PATCH', '/api/me', { name }),
+  unread: () => request('GET', '/api/me/unread'),
 
-  feed: (scope, cursor) => request('GET', `/api/posts${qs({ scope, cursor })}`),
-  post: (id) => request('GET', `/api/posts/${id}`),
-  createPost: (formData) => request('POST', '/api/posts', formData),
-  updatePost: (id, content) => request('PATCH', `/api/posts/${id}`, { content }),
-  deletePost: (id) => request('DELETE', `/api/posts/${id}`),
-  like: (id) => request('POST', `/api/posts/${id}/like`),
-  unlike: (id) => request('DELETE', `/api/posts/${id}/like`),
-  comments: (id) => request('GET', `/api/posts/${id}/comments`),
-  addComment: (id, content) => request('POST', `/api/posts/${id}/comments`, { content }),
+  myGroups: () => request('GET', '/api/groups'),
+  createGroup: (body) => request('POST', '/api/groups', body),
+  group: (id) => request('GET', `/api/groups/${id}`),
+  updateGroup: (id, body) => request('PUT', `/api/groups/${id}`, body),
+  deleteGroup: (id) => request('DELETE', `/api/groups/${id}`),
+  endGroup: (id) => request('POST', `/api/groups/${id}/end`),
+  reopenGroup: (id) => request('POST', `/api/groups/${id}/reopen`),
+  leaveGroup: (id) => request('POST', `/api/groups/${id}/leave`),
+  readGroup: (id) => request('POST', `/api/groups/${id}/read`),
+  rotateInvite: (id) => request('POST', `/api/groups/${id}/invite/rotate`),
+
+  invite: (code) => request('GET', `/api/invites/${code}`),
+  join: (code) => request('POST', `/api/invites/${code}/join`),
+
+  members: (id) => request('GET', `/api/groups/${id}/members`),
+  approve: (id, userId) => request('POST', `/api/groups/${id}/members/${userId}/approve`),
+  reject: (id, userId) => request('POST', `/api/groups/${id}/members/${userId}/reject`),
+  setRole: (id, userId, role) => request('PUT', `/api/groups/${id}/members/${userId}/role`, { role }),
+  kick: (id, userId) => request('DELETE', `/api/groups/${id}/members/${userId}`),
+  sendMessage: (id, userId, body, askProfile) => request('POST', `/api/groups/${id}/members/${userId}/message`, { body, askProfile }),
+
+  feed: (id, filter) => request('GET', `/api/groups/${id}/posts${qs({ filter })}`),
+  notices: (id, archived) => request('GET', `/api/groups/${id}/notices${qs({ archived })}`),
+  createPost: (id, body) => request('POST', `/api/groups/${id}/posts`, body),
+  upload: (files) => {
+    const fd = new FormData()
+    files.forEach((f) => fd.append('images', f))
+    return request('POST', '/api/uploads', fd)
+  },
+  post: (postId) => request('GET', `/api/posts/${postId}`),
+  updatePost: (postId, body) => request('PATCH', `/api/posts/${postId}`, body),
+  deletePost: (postId) => request('DELETE', `/api/posts/${postId}`),
+  like: (postId) => request('POST', `/api/posts/${postId}/like`),
+  unlike: (postId) => request('DELETE', `/api/posts/${postId}/like`),
+  comments: (postId) => request('GET', `/api/posts/${postId}/comments`),
+  addComment: (postId, body) => request('POST', `/api/posts/${postId}/comments`, { body }),
   deleteComment: (commentId) => request('DELETE', `/api/comments/${commentId}`),
+  vote: (postId, optionId) => request('PUT', `/api/posts/${postId}/vote`, { optionId }),
+  unvote: (postId) => request('DELETE', `/api/posts/${postId}/vote`),
+  attend: (postId, status) => request('PUT', `/api/posts/${postId}/attendance`, { status }),
+  attendance: (postId) => request('GET', `/api/posts/${postId}/attendance`),
 
-  searchUsers: (q) => request('GET', `/api/users${qs({ q })}`),
-  profile: (username) => request('GET', `/api/users/${username}`),
-  userPosts: (username, cursor) => request('GET', `/api/users/${username}/posts${qs({ cursor })}`),
-  updateMe: (formData) => request('PATCH', '/api/users/me', formData),
-  follow: (username) => request('POST', `/api/users/${username}/follow`),
-  unfollow: (username) => request('DELETE', `/api/users/${username}/follow`),
+  notifications: () => request('GET', '/api/notifications'),
+  readNotifications: () => request('POST', '/api/notifications/read'),
+  messages: () => request('GET', '/api/messages'),
+  readMessages: () => request('POST', '/api/messages/read'),
 }

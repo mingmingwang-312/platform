@@ -6,7 +6,7 @@ plugins {
     kotlin("plugin.jpa") version "2.4.21"
 }
 
-group = "com.snapfeed"
+group = "com.moim"
 version = "0.1.0"
 
 java {

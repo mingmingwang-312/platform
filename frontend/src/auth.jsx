@@ -5,9 +5,11 @@ const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [config, setConfig] = useState({ kakaoLogin: false })
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    api.config().then(setConfig).catch(() => {})
     if (!tokenStore.get()) {
       setReady(true)
       return
@@ -18,24 +20,28 @@ export function AuthProvider({ children }) {
       .finally(() => setReady(true))
   }, [])
 
-  const handleAuth = useCallback(({ token, user }) => {
+  const signIn = useCallback(({ token, user }) => {
     tokenStore.set(token)
     setUser(user)
   }, [])
 
-  const login = useCallback(async (username, password) => handleAuth(await api.login(username, password)), [handleAuth])
-  const signup = useCallback(
-    async (username, password, displayName) => handleAuth(await api.signup(username, password, displayName)),
-    [handleAuth],
-  )
-  const logout = useCallback(async () => {
+  const signOut = useCallback(async () => {
     await api.logout().catch(() => {})
     tokenStore.clear()
     setUser(null)
   }, [])
 
+  const startKakao = useCallback(async (returnTo) => {
+    const redirectUri = `${window.location.origin}/auth/kakao`
+    sessionStorage.setItem('moim.returnTo', returnTo ?? window.location.pathname)
+    const { url } = await api.kakaoUrl(redirectUri)
+    window.location.href = url
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ user, setUser, ready, login, signup, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, setUser, ready, config, signIn, signOut, startKakao }}>
+      {children}
+    </AuthContext.Provider>
   )
 }
 

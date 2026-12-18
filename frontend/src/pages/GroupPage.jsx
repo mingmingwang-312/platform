@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { api } from '../api.js'
+import Drawer from '../components/Drawer.jsx'
+import { ChevronIcon, CopyIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PlusIcon, SettingsIcon, TrashIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
+import PostCard from '../components/PostCard.jsx'
+import Sheet, { SheetAction } from '../components/Sheet.jsx'
+import { copyText, useToast } from '../components/Toast.jsx'
+import { inviteUrl, shortEvent } from '../format.js'
+
+const FILTERS = [
+  { key: '', label: '전체' },
+  { key: 'photo', label: '사진' },
+  { key: 'poll', label: '투표' },
+  { key: 'mention', label: '나를 태그' },
+]
+
+export function noticeLine(n) {
+  if (!n.eventAt) return n.title
+  return [shortEvent(n.eventAt), n.placeName, n.going != null ? `참석 ${n.going}명` : null].filter(Boolean).join(' · ')
+}
+
+export default function GroupPage() {
+  const { id } = useParams()
+  const gid = Number(id)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [params, setParams] = useSearchParams()
+  const [group, setGroup] = useState(null)
+  const [posts, setPosts] = useState(null)
+  const [filter, setFilter] = useState('')
+  const [drawer, setDrawer] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [error, setError] = useState('')
+  const inviteOpen = params.get('invite') === '1'
+
+  const load = useCallback(() => {
+    api.group(gid).then(setGroup).catch((e) => setError(e.message))
+  }, [gid])
+
+  useEffect(() => {
+    setGroup(null)
+    setPosts(null)
+    setError('')
+    load()
+    api.readGroup(gid).catch(() => {})
+  }, [gid, load])
+
+  useEffect(() => {
+    setPosts(null)
+    api.feed(gid, filter).then(setPosts).catch(() => setPosts([]))
+  }, [gid, filter])
+
+  const updatePost = (p) => setPosts((list) => list.map((x) => (x.id === p.id ? p : x)))
+
+  const copyInvite = async () => {
+    if (await copyText(inviteUrl(group.inviteCode))) toast('초대 링크를 복사했어요. 단톡방에 붙여 넣으세요.')
+  }
+
+  const act = async (fn, done) => {
+    setMenu(false)
+    try {
+      await fn()
+      done?.()
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="page">
+        <header className="appbar"><button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button></header>
+        <div className="empty-page">{error}<Link to="/" className="btn ghost">내 모임으로</Link></div>
+        <Drawer open={drawer} onClose={() => setDrawer(false)} currentId={gid} />
+      </div>
+    )
+  }
+  if (!group) return <div className="page"><div className="loading" /></div>
+
+  const manager = group.myRole === 'OWNER' || group.myRole === 'MANAGER'
+  const owner = group.myRole === 'OWNER'
+  const notices = group.notices ?? []
+  const first = notices[0]
+
+  return (
+    <div className="page">
+      <header className="appbar tight sticky">
+        <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
+        <h1 className="grow text-17 strong ellipsis">{group.name}</h1>
+        <Link to={`/g/${gid}/members`} className="icon-btn rel" aria-label="멤버 보기">
+          <UsersIcon />
+          {group.pendingCount > 0 && <span className="dot" />}
+        </Link>
+        <button className="icon-btn" aria-label="모임 메뉴" onClick={() => setMenu(true)}><MoreIcon /></button>
+      </header>
+
+      {group.ended && <div className="ended-bar">끝난 모임이에요. 기록은 계속 볼 수 있어요.</div>}
+
+      {first ? (
+        <Link to={`/g/${gid}/notice/${first.id}`} className="notice-bar" aria-label={`고정 공지 열기: ${first.title}`}>
+          <MegaphoneIcon width={18} height={18} className="notice-ink" />
+          <span className="notice-tag">공지</span>
+          <span className="grow ellipsis text-14 medium">{noticeLine(first)}</span>
+          {notices.length > 1 && <span className="notice-ink text-12">1/{notices.length}</span>}
+          <ChevronIcon width={16} height={16} className="notice-ink" />
+        </Link>
+      ) : manager && !group.ended ? (
+        <Link to={`/g/${gid}/write?type=NOTICE`} className="notice-bar empty">
+          <MegaphoneIcon width={18} height={18} className="notice-ink" />
+          <span className="grow text-14">다음 일정을 공지로 올려 보세요</span>
+          <ChevronIcon width={16} height={16} className="notice-ink" />
+        </Link>
+      ) : (
+        <Link to={`/g/${gid}/notice`} className="notice-bar empty">
+          <MegaphoneIcon width={18} height={18} className="notice-ink" />
+          <span className="grow text-14">아직 공지가 없어요</span>
+        </Link>
+      )}
+
+      <div className="chips" role="tablist" aria-label="글 보기">
+        {FILTERS.map((f) => (
+          <button key={f.key} role="tab" aria-selected={filter === f.key} className={`chip ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      <main className="feed">
+        {posts?.length === 0 && (
+          <div className="empty-feed">
+            {filter === 'mention' ? '나를 태그한 글이 없어요.' : filter ? '아직 글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
+          </div>
+        )}
+        {posts?.map((p) => <PostCard key={p.id} post={p} onChange={updatePost} />)}
+      </main>
+
+      {!group.ended && (
+        <Link to={`/g/${gid}/write`} className="fab" aria-label="글쓰기"><PlusIcon width={24} height={24} /></Link>
+      )}
+
+      <Drawer open={drawer} onClose={() => setDrawer(false)} currentId={gid} />
+
+      <Sheet open={menu} onClose={() => setMenu(false)} title={group.name}>
+        {!group.ended && <SheetAction icon={<LinkIcon />} onClick={() => { setMenu(false); setParams({ invite: '1' }) }}>초대 링크</SheetAction>}
+        <SheetAction icon={<MegaphoneIcon />} onClick={() => navigate(`/g/${gid}/notice`)}>공지 모아 보기</SheetAction>
+        <SheetAction icon={<CalendarIcon />} onClick={() => navigate(`/g/${gid}/notices/past`)}>지난 일정</SheetAction>
+        {manager && !group.ended && <SheetAction icon={<PlusIcon />} onClick={() => navigate(`/g/${gid}/write?type=NOTICE`)}>공지 쓰기</SheetAction>}
+        {owner && <SheetAction icon={<SettingsIcon />} onClick={() => navigate(`/g/${gid}/settings`)}>모임 설정</SheetAction>}
+        {owner && !group.ended && (
+          <SheetAction icon={<CalendarIcon />} onClick={() => confirm('모임을 끝낼까요? 끝난 모임은 지난 모임으로 옮겨지고 새 글을 올릴 수 없어요.') && act(() => api.endGroup(gid), load)}>
+            모임 끝내기
+          </SheetAction>
+        )}
+        {owner && group.ended && <SheetAction icon={<CalendarIcon />} onClick={() => act(() => api.reopenGroup(gid), load)}>모임 다시 열기</SheetAction>}
+        <SheetAction icon={<LeaveIcon />} danger onClick={() => confirm('이 모임에서 나갈까요? 다음 일정 참석 체크도 지워져요.') && act(() => api.leaveGroup(gid), () => navigate('/', { replace: true }))}>
+          모임 나가기
+        </SheetAction>
+        {owner && (
+          <SheetAction icon={<TrashIcon />} danger onClick={() => confirm('모임을 지울까요? 글과 사진 기록이 모두 지워지고 되돌릴 수 없어요.') && act(() => api.deleteGroup(gid), () => navigate('/', { replace: true }))}>
+            모임 지우기
+          </SheetAction>
+        )}
+      </Sheet>
+
+      <Sheet open={inviteOpen && !group.ended} onClose={() => setParams({})} title="초대 링크">
+        <div className="col gap-12 pad-sheet">
+          <p className="text-14 muted lh">단톡방에 이 링크를 올리면, 링크로 들어온 사람은 다음 일정에 참석으로 체크돼요.{group.approvalRequired && ' 방장 승인 후 들어와요.'}</p>
+          <div className="invite-url">{inviteUrl(group.inviteCode)}</div>
+          <button className="btn primary" onClick={copyInvite}><CopyIcon width={18} height={18} />링크 복사</button>
+          {manager && (
+            <button className="btn ghost" onClick={() => confirm('새 링크를 만들까요? 예전 링크로는 더 이상 들어올 수 없어요.') && api.rotateInvite(gid).then(setGroup).then(() => toast('새 링크를 만들었어요.'))}>
+              새 링크 만들기
+            </button>
+          )}
+        </div>
+      </Sheet>
+    </div>
+  )
+}

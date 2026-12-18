@@ -1,1 +1,1 @@
-rootProject.name = "snapfeed-backend"
+rootProject.name = "moim-backend"

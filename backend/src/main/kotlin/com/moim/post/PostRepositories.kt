@@ -1,0 +1,59 @@
+package com.moim.post
+
+import org.springframework.data.jpa.repository.JpaRepository
+import java.time.Instant
+
+interface PostRepository : JpaRepository<Post, Long> {
+    fun findAllByGroupIdAndTypeInOrderByIdDesc(groupId: Long, types: Collection<PostType>): List<Post>
+    fun findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId: Long, type: PostType, archived: Boolean): List<Post>
+    fun findAllByGroupId(groupId: Long): List<Post>
+    fun countByGroupIdAndCreatedAtAfterAndAuthorIdNot(groupId: Long, after: Instant, authorId: Long): Long
+}
+
+interface PostImageRepository : JpaRepository<PostImage, Long> {
+    fun findAllByPostIdOrderByOrd(postId: Long): List<PostImage>
+    fun findAllByPostIdIn(postIds: Collection<Long>): List<PostImage>
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface PostPlaceRepository : JpaRepository<PostPlace, Long> {
+    fun findAllByPostIdOrderByOrd(postId: Long): List<PostPlace>
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface PollOptionRepository : JpaRepository<PollOption, Long> {
+    fun findAllByPostIdOrderByOrd(postId: Long): List<PollOption>
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface PollVoteRepository : JpaRepository<PollVote, Long> {
+    fun findAllByPostId(postId: Long): List<PollVote>
+    fun findByPostIdAndUserId(postId: Long, userId: Long): PollVote?
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface AttendanceRepository : JpaRepository<Attendance, Long> {
+    fun findAllByPostId(postId: Long): List<Attendance>
+    fun findByPostIdAndUserId(postId: Long, userId: Long): Attendance?
+    fun countByPostIdAndStatus(postId: Long, status: AttendanceStatus): Long
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface CommentRepository : JpaRepository<Comment, Long> {
+    fun findAllByPostIdOrderById(postId: Long): List<Comment>
+    fun countByPostId(postId: Long): Long
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface PostLikeRepository : JpaRepository<PostLike, Long> {
+    fun countByPostId(postId: Long): Long
+    fun existsByPostIdAndUserId(postId: Long, userId: Long): Boolean
+    fun deleteByPostIdAndUserId(postId: Long, userId: Long)
+    fun deleteAllByPostId(postId: Long)
+}
+
+interface PostMentionRepository : JpaRepository<PostMention, Long> {
+    fun findAllByUserId(userId: Long): List<PostMention>
+    fun existsByPostIdAndUserId(postId: Long, userId: Long): Boolean
+    fun deleteAllByPostId(postId: Long)
+}

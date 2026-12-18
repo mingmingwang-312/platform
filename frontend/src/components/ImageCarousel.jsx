@@ -1,34 +1,21 @@
-import { useState } from 'react'
-import { ChevronIcon } from './Icons.jsx'
+import { useRef, useState } from 'react'
 
-export default function ImageCarousel({ urls, onDoubleClick }) {
+export default function ImageCarousel({ urls }) {
   const [index, setIndex] = useState(0)
+  const ref = useRef()
   if (!urls?.length) return null
-  const many = urls.length > 1
+  const onScroll = () => {
+    const el = ref.current
+    setIndex(Math.round(el.scrollLeft / el.clientWidth))
+  }
   return (
-    <div className="carousel" onDoubleClick={onDoubleClick}>
-      <div className="carousel-track" style={{ transform: `translateX(-${index * 100}%)` }}>
+    <div className="carousel">
+      <div className="carousel-track" ref={ref} onScroll={onScroll}>
         {urls.map((url) => (
           <img key={url} src={url} alt="" loading="lazy" draggable="false" />
         ))}
       </div>
-      {many && index > 0 && (
-        <button className="carousel-nav left" onClick={() => setIndex(index - 1)} aria-label="이전 사진">
-          <ChevronIcon dir="left" width={18} height={18} />
-        </button>
-      )}
-      {many && index < urls.length - 1 && (
-        <button className="carousel-nav right" onClick={() => setIndex(index + 1)} aria-label="다음 사진">
-          <ChevronIcon width={18} height={18} />
-        </button>
-      )}
-      {many && (
-        <div className="carousel-dots">
-          {urls.map((url, i) => (
-            <span key={url} className={i === index ? 'active' : ''} />
-          ))}
-        </div>
-      )}
+      {urls.length > 1 && <span className="carousel-count">{index + 1} / {urls.length}</span>}
     </div>
   )
 }

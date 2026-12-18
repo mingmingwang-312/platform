@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
+import { AvatarStack } from '../components/Avatar.jsx'
+import Avatar from '../components/Avatar.jsx'
+import Drawer from '../components/Drawer.jsx'
+import { BellIcon, MenuIcon, PlusIcon } from '../components/Icons.jsx'
+import { APP_NAME } from '../config.js'
+import { dayText, eventText } from '../format.js'
+import { KakaoButton } from './StartPage.jsx'
+
+const roleText = { OWNER: '방장', MANAGER: '부방장', MEMBER: '멤버' }
+
+export function GroupCard({ g }) {
+  const pending = g.myStatus === 'PENDING'
+  const inner = (
+    <>
+      <div className="row between gap-8">
+        <span className="strong text-17 ellipsis">{g.name}</span>
+        <span className={`pill ${g.myRole === 'OWNER' || g.myRole === 'MANAGER' ? 'green' : ''}`}>
+          {pending ? '승인 대기' : roleText[g.myRole]}
+        </span>
+      </div>
+      <div className="col gap-4 text-14 muted">
+        {g.next?.eventAt ? (
+          <>
+            <span>다음 일정 · {eventText(g.next.eventAt)}</span>
+            {g.next.placeName && <span>{g.next.placeName}</span>}
+          </>
+        ) : (
+          <span>다음 일정 · 미정</span>
+        )}
+      </div>
+      <div className="row between">
+        {g.next?.attendanceEnabled ? (
+          <span className="row gap-8">
+            <AvatarStack users={[{ color: '#9FC3B0' }, { color: '#E8B79A' }, { color: '#A9B8DA' }].slice(0, Math.min(3, g.next.going))} />
+            <span className="text-14 medium">참석 {g.next.going}{g.capacity ? ` / ${g.capacity}` : ''}명</span>
+          </span>
+        ) : (
+          <span className="text-14 medium">멤버 {g.memberCount}명 · {g.capacity ? `정원 ${g.capacity}명` : '정원 없음'}</span>
+        )}
+        {g.mentioned ? <span className="pill accent">@나</span> : g.newPosts > 0 && <span className="pill accent">새 글 {g.newPosts}</span>}
+      </div>
+      {g.pendingCount > 0 && <div className="warn-box">입장 승인 대기 {g.pendingCount}명</div>}
+    </>
+  )
+  return pending ? <div className="group-card dim">{inner}</div> : <Link to={`/g/${g.id}`} className="group-card">{inner}</Link>
+}
+
+export default function HomePage() {
+  const { user, config } = useAuth()
+  const [data, setData] = useState(null)
+  const [unread, setUnread] = useState({ notifications: 0, messages: 0 })
+  const [drawer, setDrawer] = useState(false)
+
+  useEffect(() => {
+    api.myGroups().then(setData).catch(() => setData({ active: [], ended: [] }))
+    api.unread().then(setUnread).catch(() => {})
+  }, [])
+
+  const hasUnread = unread.notifications + unread.messages > 0
+  return (
+    <div className="page bg-soft">
+      <header className="appbar">
+        <div className="row gap-4">
+          <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
+          <span className="strong text-18">{APP_NAME}</span>
+        </div>
+        <div className="row gap-4">
+          <Link to="/notifications" className="icon-btn rel" aria-label={hasUnread ? `알림 ${unread.notifications + unread.messages}개` : '알림'}>
+            <BellIcon />
+            {hasUnread && <span className="dot" />}
+          </Link>
+          <Link to="/me" aria-label="내 프로필"><Avatar user={user} size={34} /></Link>
+        </div>
+      </header>
+      <main className="col gap-20 pad-20-16">
+        <div className="col gap-4">
+          <h1 className="h1">{user.name}님의 모임</h1>
+          {data && <p className="text-14 muted">진행 중 {data.active.length}개 · 지난 모임 {data.ended.length}개</p>}
+        </div>
+        <Link to="/new" className="btn primary big"><PlusIcon width={20} height={20} />새 모임 만들기</Link>
+        {data && (
+          <section className="col gap-10">
+            <h2 className="h2">진행 중인 모임</h2>
+            {data.active.length === 0 && (
+              <div className="empty-card">아직 모임이 없어요.<br />새 모임을 만들거나 받은 초대 링크로 들어가 보세요.</div>
+            )}
+            {data.active.map((g) => <GroupCard key={g.id} g={g} />)}
+          </section>
+        )}
+        {data?.ended.length > 0 && (
+          <section className="col gap-10">
+            <div className="row between">
+              <h2 className="h2">지난 모임</h2>
+              <Link to="/past" className="text-13 link">전체 보기</Link>
+            </div>
+            <div className="list-card">
+              {data.ended.slice(0, 3).map((g) => <PastRow key={g.id} g={g} />)}
+            </div>
+          </section>
+        )}
+        {user.guest && config.kakaoLogin && (
+          <div className="guest-banner">
+            <div className="grow text-13 muted lh">게스트로 이용 중이에요. 카카오로 로그인하면 프로필이 자동으로 채워지고 다른 기기에서도 내 모임을 볼 수 있어요.</div>
+            <KakaoButton>카카오 로그인</KakaoButton>
+          </div>
+        )}
+      </main>
+      <Drawer open={drawer} onClose={() => setDrawer(false)} />
+    </div>
+  )
+}
+
+export function PastRow({ g }) {
+  return (
+    <Link to={`/g/${g.id}`} className="past-row">
+      <div className="col gap-2 min0">
+        <span className="text-15 medium ellipsis">{g.name}</span>
+        <span className="text-13 muted">{g.endedAt ? dayText(g.endedAt) : ''} · 만든 사람 {g.owner.name} · {g.memberCount}명 참여</span>
+      </div>
+      <span className="text-12 muted">종료</span>
+    </Link>
+  )
+}

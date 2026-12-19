@@ -18,8 +18,10 @@ export default function ProfilePage() {
     e.preventDefault()
     setBusy(true)
     try {
-      setUser(await api.updateMe(name))
-      toast('이름을 바꿨어요.')
+      const updated = await api.updateMe(name)
+      setUser(updated)
+      navigate('/', { replace: true })
+      toast(`이름을 '${updated.name}'(으)로 바꿨어요.`)
     } catch (err) {
       toast(err.message)
     } finally {

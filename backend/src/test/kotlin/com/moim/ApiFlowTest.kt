@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
@@ -124,7 +125,30 @@ class ApiFlowTest {
             .andExpect { jsonPath("$.poll.voters") { value(1) }; jsonPath("$.poll.myOptionId") { value(opt) } }
 
         // 댓글
-        postJson("/api/posts/${photoPost["id"].asLong()}/comments", sua, """{"body":"좋아요!"}""").andExpect { status { isCreated() } }
+        val pid = photoPost["id"].asLong()
+        val c1 = json(postJson("/api/posts/$pid/comments", sua, """{"body":"좋아요!"}""").andExpect { status { isCreated() } })
+        // 대댓글, 대댓글의 대댓글은 같은 원 댓글 아래로
+        val r1 = json(postJson("/api/posts/$pid/comments", jihoon, """{"body":"고마워요","parentId":${c1["id"].asLong()}}"""))
+        postJson("/api/posts/$pid/comments", dd, """{"body":"저도요","parentId":${r1["id"].asLong()}}""").andExpect { status { isCreated() } }
+        val tree = json(getAuth("/api/posts/$pid/comments", sua))
+        assertEquals(1, tree.size())
+        assertEquals(2, tree[0]["replies"].size())
+        assertTrue(json(getAuth("/api/notifications", sua)).any { it["text"].asString().contains("답글") })
+        // 원 댓글을 지우면 답글도 같이
+        mockMvc.delete("/api/comments/${c1["id"].asLong()}") { header("Authorization", "Bearer $sua") }.andExpect { status { isNoContent() } }
+        assertEquals(0, json(getAuth("/api/posts/$pid/comments", sua)).size())
+
+        // 게시글: 사진 + 글 + 투표 함께
+        val mixed = json(postJson("/api/groups/$gid/posts", sua,
+            """{"body":"이번 주 사진, 다음엔 어디?","title":"다음 장소","imageUrls":["${urls[0].asString()}"],"pollOptions":["A","B"]}""").andExpect { status { isCreated() } })
+        assertEquals(2, mixed["poll"]["options"].size())
+
+        // 피드: 공지도 게시글로, 최신순. 공지/게시글 필터
+        val all = json(getAuth("/api/groups/$gid/posts", sua))
+        assertEquals(mixed["id"].asLong(), all[0]["id"].asLong())
+        assertTrue(all.any { it["type"].asString() == "NOTICE" })
+        assertTrue(json(getAuth("/api/groups/$gid/posts?filter=notice", sua)).all { it["type"].asString() == "NOTICE" })
+        assertTrue(json(getAuth("/api/groups/$gid/posts?filter=post", sua)).none { it["type"].asString() == "NOTICE" })
 
         // 다음 일정 공지 → 이전 일정은 지난 일정으로
         postJson("/api/groups/$gid/posts", minji, """{"type":"NOTICE","title":"1월 신년 볼링","eventAt":"2100-01-11T18:00","attendanceEnabled":true}""")

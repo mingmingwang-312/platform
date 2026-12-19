@@ -34,15 +34,20 @@ class PostService(
 
     // ---------- 읽기 ----------
 
-    /** 모임 피드: 게시글과 투표. 공지는 상단 공지 줄과 공지 화면에서 본다. */
+    /** 모임 피드: 공지·게시글·투표를 모두 최신순으로. filter: notice(공지만), post(게시글만). */
     @Transactional(readOnly = true)
     fun feed(groupId: Long, userId: Long, filter: String?): List<PostDto> {
         val me = access.member(groupId, userId)
         val group = access.group(groupId)
-        var list = posts.findAllByGroupIdAndTypeInOrderByIdDesc(groupId, listOf(PostType.POST, PostType.POLL))
+        val types = when (filter) {
+            "notice" -> listOf(PostType.NOTICE)
+            "post" -> listOf(PostType.POST, PostType.POLL)
+            else -> listOf(PostType.POST, PostType.POLL, PostType.NOTICE)
+        }
+        var list = posts.findAllByGroupIdAndTypeInOrderByIdDesc(groupId, types)
         when (filter) {
             "photo" -> list = list.filter { images.findAllByPostIdOrderByOrd(it.id).isNotEmpty() }
-            "poll" -> list = list.filter { it.type == PostType.POLL }
+            "poll" -> list = list.filter { options.findAllByPostIdOrderByOrd(it.id).isNotEmpty() }
             "mention" -> list = list.filter { mentions.existsByPostIdAndUserId(it.id, userId) }
         }
         val roles = roleMap(groupId)
@@ -99,7 +104,7 @@ class PostService(
         val placeList = cleanPlaces(req.places)
 
         when (req.type) {
-            PostType.POST -> if (body.isEmpty() && req.imageUrls.isEmpty()) throw BadRequestException("내용이나 사진을 넣어 주세요.")
+            PostType.POST -> if (body.isEmpty() && req.imageUrls.isEmpty() && pollOptions.isEmpty()) throw BadRequestException("내용이나 사진을 넣어 주세요.")
             PostType.NOTICE -> if (title == null) throw BadRequestException("공지 제목을 적어 주세요.")
             PostType.POLL -> {
                 if (title == null) throw BadRequestException("투표 질문을 적어 주세요.")
@@ -207,27 +212,39 @@ class PostService(
         if (!on && exists) likes.deleteByPostIdAndUserId(postId, userId)
     }
 
+    /** 댓글 목록: 원 댓글 순서대로, 대댓글은 각 원 댓글의 replies 안에. */
     @Transactional(readOnly = true)
     fun comments(postId: Long, userId: Long): List<CommentDto> {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
         val roles = roleMap(post.groupId)
-        return comments.findAllByPostIdOrderById(postId).map { toCommentDto(it, me, roles) }
+        val all = comments.findAllByPostIdOrderById(postId)
+        val byParent = all.filter { it.parentId != null }.groupBy { it.parentId }
+        return all.filter { it.parentId == null }.map { c ->
+            toCommentDto(c, me, roles).copy(replies = byParent[c.id].orEmpty().map { toCommentDto(it, me, roles) })
+        }
     }
 
     @Transactional
-    fun addComment(postId: Long, userId: Long, body: String): CommentDto {
+    fun addComment(postId: Long, userId: Long, body: String, parentId: Long? = null): CommentDto {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
         access.open(access.group(post.groupId))
         val text = body.trim()
         if (text.isEmpty()) throw BadRequestException("댓글을 적어 주세요.")
         if (text.length > 1000) throw BadRequestException("댓글은 1000자까지 쓸 수 있어요.")
-        val saved = comments.save(Comment(postId, userId, text))
+        val target = parentId?.let { pid ->
+            comments.findById(pid).orElse(null)?.takeIf { it.postId == postId } ?: throw NotFoundException("답글을 달 댓글을 찾을 수 없어요.")
+        }
+        val parent = target?.let { t -> t.parentId?.let { comments.findById(it).orElse(null) } ?: t }
+        val saved = comments.save(Comment(postId, userId, text, parentId = parent?.id))
         val author = access.user(userId)
         val mentioned = findMentions(post.groupId, userId, text)
         if (mentioned.isNotEmpty()) {
             notify.notify(mentioned, NotificationType.MENTION, post.groupId, post.id, userId, "${author.name}님이 댓글에서 회원님을 태그했어요: ${preview(text)}")
+        }
+        if (target != null && target.authorId != userId && target.authorId !in mentioned) {
+            notify.notify(listOf(target.authorId), NotificationType.MENTION, post.groupId, post.id, userId, "${author.name}님이 회원님 댓글에 답글을 달았어요: ${preview(text)}")
         }
         return toCommentDto(saved, me, roleMap(post.groupId))
     }
@@ -238,6 +255,7 @@ class PostService(
         val post = find(c.postId)
         val me = access.member(post.groupId, userId)
         if (c.authorId != userId && !me.canManage) throw ForbiddenException()
+        comments.deleteAllByParentId(c.id)
         comments.delete(c)
     }
 
@@ -357,7 +375,7 @@ class PostService(
 
     private fun toCommentDto(c: Comment, me: Membership, roles: Map<Long, com.moim.group.Role>) = CommentDto(
         c.id, AuthorDto(UserDto.of(access.user(c.authorId)), roles[c.authorId]), c.body, c.createdAt,
-        c.authorId == me.userId || me.canManage,
+        c.authorId == me.userId || me.canManage, c.parentId,
     )
 
     private fun toDto(p: Post, group: Group, me: Membership, roles: Map<Long, com.moim.group.Role>): PostDto {

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api.js'
-import { roleLabel, timeAgo, shortDate } from '../format.js'
+import { eventText, roleLabel, timeAgo, shortDate } from '../format.js'
 import Avatar from './Avatar.jsx'
-import { CommentIcon, HeartIcon, PinIcon } from './Icons.jsx'
+import { CalendarIcon, CommentIcon, HeartIcon, PinIcon } from './Icons.jsx'
 import ImageCarousel from './ImageCarousel.jsx'
 import Poll from './Poll.jsx'
 import RichText from './RichText.jsx'
@@ -48,21 +48,31 @@ export function LikeButton({ post, onChange }) {
 
 export default function PostCard({ post, onChange }) {
   const navigate = useNavigate()
-  const open = () => navigate(`/p/${post.id}`)
-  const isPoll = post.type === 'POLL'
-  const sub = isPoll
-    ? `${timeAgo(post.createdAt)} · 투표${post.poll?.deadline ? ` · ${shortDate(post.poll.deadline).split(' ')[0]} 마감` : ''}`
-    : timeAgo(post.createdAt)
+  const notice = post.type === 'NOTICE'
+  const open = () => navigate(notice ? `/g/${post.groupId}/notice/${post.id}` : `/p/${post.id}`)
+  const deadline = post.poll?.deadline ? ` · ${shortDate(post.poll.deadline).split(' ')[0]} 마감` : ''
+  const sub = notice
+    ? `${timeAgo(post.createdAt)}${post.archived ? ' · 지난 일정' : ''}`
+    : `${timeAgo(post.createdAt)}${post.poll ? ` · 투표${deadline}` : ''}`
   return (
-    <article className="post-card" onClick={open}>
-      <div className="pad-x"><AuthorLine author={post.author} sub={sub} /></div>
-      {isPoll && <h3 className="pad-x post-title">{post.title}</h3>}
+    <article className={`post-card ${notice ? 'notice-card' : ''}`} onClick={open}>
+      <div className="pad-x row gap-8">
+        <div className="grow"><AuthorLine author={post.author} sub={sub} /></div>
+        {notice && <span className="notice-tag">공지</span>}
+      </div>
+      {post.title && <h3 className="pad-x post-title">{post.title}</h3>}
+      {notice && post.eventAt && (
+        <span className="pad-x text-14 strong green row gap-4">
+          <CalendarIcon width={16} height={16} />
+          {[eventText(post.eventAt), post.places[0]?.name, post.attendance ? `참석 ${post.attendance.going}명` : null].filter(Boolean).join(' · ')}
+        </span>
+      )}
       {post.images.length > 0 && <div onClick={(e) => e.stopPropagation()}><ImageCarousel urls={post.images} /></div>}
-      {post.body && <RichText className="pad-x post-body" text={post.body} />}
-      {post.places.length > 0 && (
+      {post.body && <RichText className={`pad-x post-body ${notice ? 'clamp-3' : ''}`} text={post.body} />}
+      {!notice && post.places.length > 0 && (
         <span className="pad-x small muted place-chip"><PinIcon width={14} height={14} />{post.places[0].name}</span>
       )}
-      {isPoll && <div className="pad-x"><Poll post={post} onChange={onChange} /></div>}
+      {post.poll && <div className="pad-x" onClick={(e) => e.stopPropagation()}><Poll post={post} onChange={onChange} /></div>}
       <div className="pad-x actions">
         <LikeButton post={post} onChange={onChange} />
         <button className="action-btn" onClick={(e) => { e.stopPropagation(); open() }} aria-label={`댓글 ${post.commentCount}`}>

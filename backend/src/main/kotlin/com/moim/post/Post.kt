@@ -97,6 +97,8 @@ class Comment(
     @Column(nullable = false) val authorId: Long,
     @Column(nullable = false, length = 1000) val body: String,
     @Column(nullable = false) val createdAt: Instant = Instant.now(),
+    /** 대댓글이면 원 댓글 id. 대댓글의 대댓글은 같은 원 댓글 아래에 붙인다(한 단계만). */
+    val parentId: Long? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
 )
 

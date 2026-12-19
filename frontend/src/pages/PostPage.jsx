@@ -52,7 +52,7 @@ export default function PostPage() {
           <NoticeBody post={post} setPost={setPost} group={group} />
         ) : (
           <article className="col gap-10">
-            <div className="pad-x"><AuthorLine author={post.author} sub={`${timeAgo(post.createdAt)}${post.type === 'POLL' ? ' · 투표' : ''}`} /></div>
+            <div className="pad-x"><AuthorLine author={post.author} sub={`${timeAgo(post.createdAt)}${post.poll ? ' · 투표' : ''}`} /></div>
             {post.title && <h2 className="pad-x post-title">{post.title}</h2>}
             <ImageCarousel urls={post.images} />
             {post.body && <RichText className="pad-x post-body" text={post.body} />}

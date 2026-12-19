@@ -3,6 +3,8 @@ package com.moim.notify
 import com.moim.common.BadRequestException
 import com.moim.group.Access
 import com.moim.group.GroupRepository
+import com.moim.push.PushMessage
+import com.moim.push.PushService
 import com.moim.user.UserDto
 import com.moim.user.UserRepository
 import org.springframework.stereotype.Service
@@ -41,11 +43,34 @@ class NotifyService(
     private val users: UserRepository,
     private val groups: GroupRepository,
     private val access: Access,
+    private val push: PushService,
 ) {
+    /**
+     * 앱 안 알림을 남긴다. 공지 알림은 휴대폰 알림(웹 푸시)으로도 보낸다.
+     * [sendPush]로 공지가 아닌 알림도 휴대폰으로 보낼 수 있다.
+     */
     @Transactional
-    fun notify(userIds: Collection<Long>, type: NotificationType, groupId: Long, postId: Long?, actorId: Long?, text: String) {
+    fun notify(
+        userIds: Collection<Long>,
+        type: NotificationType,
+        groupId: Long,
+        postId: Long?,
+        actorId: Long?,
+        text: String,
+        sendPush: Boolean = type == NotificationType.NOTICE,
+    ) {
         val targets = userIds.toSet() - setOfNotNull(actorId)
+        if (targets.isEmpty()) return
         notifications.saveAll(targets.map { Notification(it, type, groupId, postId, actorId, text.take(200)) })
+        if (sendPush) {
+            val url = when {
+                postId != null && type == NotificationType.NOTICE -> "/g/$groupId/notice/$postId"
+                postId != null -> "/p/$postId"
+                else -> "/g/$groupId"
+            }
+            val groupName = groups.findById(groupId).orElse(null)?.name ?: "Gruping"
+            push.send(targets, PushMessage(groupName, text, url, postId?.let { "post-$it" }))
+        }
     }
 
     @Transactional

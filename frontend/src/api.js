@@ -97,4 +97,8 @@ export const api = {
   readNotifications: () => request('POST', '/api/notifications/read'),
   messages: () => request('GET', '/api/messages'),
   readMessages: () => request('POST', '/api/messages/read'),
+
+  pushKey: () => request('GET', '/api/push/key'),
+  pushSubscribe: (sub) => request('POST', '/api/push/subscribe', { endpoint: sub.endpoint, keys: sub.keys }),
+  pushUnsubscribe: (endpoint) => request('POST', '/api/push/unsubscribe', { endpoint }),
 }

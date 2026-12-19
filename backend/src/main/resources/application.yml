@@ -27,3 +27,8 @@ moim:
   kakao:
     rest-api-key: ${KAKAO_REST_API_KEY:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
+  # 휴대폰 알림(웹 푸시). 키는 비워 두면 자동으로 만들어 DB에 저장한다.
+  push:
+    subject: ${WEB_PUSH_SUBJECT:https://gruping-iota.vercel.app}
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}

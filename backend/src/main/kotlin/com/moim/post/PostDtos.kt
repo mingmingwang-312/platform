@@ -78,6 +78,8 @@ data class UpdatePostRequest(
     val places: List<PlaceDto>? = null,
     val attendanceEnabled: Boolean? = null,
     val pinned: Boolean? = null,
+    /** 공지 내용이 바뀌면 멤버 모두에게 알림(앱 안 + 휴대폰). */
+    val notifyAll: Boolean = false,
 )
 
 data class CommentDto(

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api, tokenStore } from './api.js'
+import { forgetPush, syncPush } from './push.js'
 
 const AuthContext = createContext(null)
 
@@ -47,12 +48,18 @@ export function AuthProvider({ children }) {
     return () => { stopped = true; clearTimeout(timer) }
   }, [])
 
+  // 알림이 켜진 기기면 지금 로그인한 사람으로 구독을 맞춰 둔다.
+  useEffect(() => {
+    if (user) syncPush()
+  }, [user?.id])
+
   const signIn = useCallback(({ token, user }) => {
     tokenStore.set(token)
     setUser(user)
   }, [])
 
   const signOut = useCallback(async () => {
+    await forgetPush()
     await api.logout().catch(() => {})
     tokenStore.clear()
     setUser(null)

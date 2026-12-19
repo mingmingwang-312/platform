@@ -33,7 +33,7 @@ class User(
     val guest: Boolean get() = kakaoId == null
 
     companion object {
-        val PALETTE = listOf("#9FC3B0", "#E8B79A", "#A9B8DA", "#F2C94C", "#D7B5D8", "#B8D4E3", "#E3C9A0", "#C6D8A8")
+        val PALETTE = listOf("#C7C4C1", "#E3CBBF", "#D8CDBB", "#F1EFEC", "#E6D9C9", "#DCD6CF", "#CFC3B0", "#E8D5CC")
     }
 }
 

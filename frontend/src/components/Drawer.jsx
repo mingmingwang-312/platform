@@ -45,7 +45,7 @@ export default function Drawer({ open, onClose, currentId }) {
             {active.map((g) => (
               <Link key={g.id} to={g.myStatus === 'PENDING' ? '/' : `/g/${g.id}`} onClick={onClose}
                 className={`drawer-item ${g.id === currentId ? 'current' : ''}`}>
-                <span className="group-badge" style={{ background: g.id === currentId ? '#2F6B4F' : '#A9B8DA', color: g.id === currentId ? '#fff' : '#1B1A17' }}>
+                <span className="group-badge" style={{ background: g.id === currentId ? '#A45F46' : '#85CED1', color: g.id === currentId ? '#fff' : '#2B2420' }}>
                   {g.name[0]}
                 </span>
                 <span className="grow col min0">

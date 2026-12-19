@@ -1,3 +1,5 @@
+import { mediaUrl } from '../config.js'
+
 export default function Avatar({ user, size = 36, square = false }) {
   const style = {
     width: size,
@@ -7,7 +9,7 @@ export default function Avatar({ user, size = 36, square = false }) {
     fontSize: Math.round(size * 0.4),
   }
   if (user?.profileImageUrl) {
-    return <img className="avatar" src={user.profileImageUrl} alt="" style={style} />
+    return <img className="avatar" src={mediaUrl(user.profileImageUrl)} alt="" style={style} />
   }
   const letter = !user?.name ? '' : user.guest && /^[ㄱ-ㅎㅏ-ㅣ?.!~]+$/.test(user.name) ? '?' : user.name[0]
   return (

@@ -1,0 +1,18 @@
+# Render 무료 서버는 15분 동안 접속이 없으면 잠들고, 깨어나는 데 1분 가까이 걸린다.
+# 10분마다 한 번씩 서버를 불러서 깨어 있게 한다. (공개 저장소라 GitHub Actions는 무료)
+# 서버 주소가 다르면 저장소 Settings → Secrets and variables → Actions → Variables에 API_URL을 넣는다.
+name: keep-awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 "${API_URL}/api/config"
+        env:
+          API_URL: ${{ vars.API_URL || 'https://gruping-api.onrender.com' }}

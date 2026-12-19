@@ -1,0 +1,15 @@
+# 클라우드(Render + Neon Postgres) 배포용 설정. SPRING_PROFILES_ACTIVE=prod 로 켠다.
+# DB 주소는 DATABASE_URL 환경변수(Neon에서 복사한 postgresql://... 주소)로 받는다. (MoimApplication.kt 참고)
+spring:
+  datasource:
+    hikari:
+      # 쓰지 않을 때는 연결을 닫아 Neon 무료 DB가 잠들 수 있게 한다.
+      minimum-idle: 0
+      maximum-pool-size: 4
+      idle-timeout: 60000
+      max-lifetime: 300000
+  jpa:
+    hibernate:
+      ddl-auto: update
+moim:
+  image-store: ${IMAGE_STORE:db}

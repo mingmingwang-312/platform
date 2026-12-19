@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api.js'
+import { inAppBrowser, isAndroid, openInBrowser } from '../inapp.js'
 import { useAuth } from '../auth.jsx'
 import { CloseIcon } from './Icons.jsx'
 import { copyText, useToast } from './Toast.jsx'
@@ -13,7 +14,11 @@ const markSaved = (userId) => localStorage.setItem(SAVED_KEY, String(userId))
 
 export const formatCode = (code) => (code ? `${code.slice(0, 5)}-${code.slice(5)}` : '')
 export const recoveryLink = (code) => `${window.location.origin}/r/${code}`
-export const inKakaoTalk = () => /KAKAOTALK/i.test(navigator.userAgent)
+// 앱 안 브라우저 중 휴대폰 브라우저로 바로 넘길 수 있는 경우(카카오톡·라인, 안드로이드)
+const canOpenDirectly = () => {
+  const kind = inAppBrowser()
+  return kind != null && (['kakao', 'line'].includes(kind) || isAndroid())
+}
 
 /** 시작 화면·초대 화면에서 '예전 계정으로 들어오기'. 처음엔 글자 버튼만 보이고 누르면 입력칸이 열린다. */
 export function RecoverForm({ onDone }) {
@@ -111,11 +116,12 @@ export function RecoveryCard() {
         <button type="button" className="btn ghost mini grow" onClick={copy(formatCode(code), '복구 코드를 복사했어요.')}>코드 복사</button>
         <button type="button" className="btn ghost mini grow" onClick={copy(link, '복구 링크를 복사했어요. 나에게 보내기 같은 곳에 저장해 두세요.')}>링크 복사</button>
       </div>
-      {inKakaoTalk() && (
+      {canOpenDirectly() && (
         <div className="hint-box text-13 col gap-8">
-          <span className="lh">카카오톡 안에서 열려 있어요. 크롬이나 사파리로 옮겨도 지금 계정 그대로 쓰려면 아래 버튼을 누르세요.</span>
-          <a className="btn primary mini" href={`kakaotalk://web/openExternal?url=${encodeURIComponent(link)}`}
-            onClick={() => markSaved(user.id)}>다른 브라우저에서 열기</a>
+          <span className="lh">앱 안 브라우저에서 열려 있어요. {isAndroid() ? '휴대폰 브라우저' : 'Safari'}로 옮겨도 지금 계정 그대로 이어져요.</span>
+          <button type="button" className="btn primary mini" onClick={() => openInBrowser().catch(() => {})}>
+            {isAndroid() ? '브라우저로 열기' : 'Safari로 열기'}
+          </button>
         </div>
       )}
       <button type="button" className="text-btn text-13 muted recovery-rotate" disabled={busy} onClick={rotate}>

@@ -22,22 +22,25 @@ export function noticeLine(n) {
 
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** 상단 공지 띠. 공지가 여러 개면 오른쪽에서 왼쪽으로 밀려나며 다음 공지가 나온다. */
+/**
+ * 상단 공지 띠. 오른쪽에서 왼쪽으로 밀려나며 다음 공지가 나온다(공지가 1개여도 같은 공지가 다시 들어온다).
+ * 기기에서 '움직임 줄이기'를 켜 두면 밀지 않고 서서히 나타나며 바뀐다.
+ */
 function NoticeTicker({ gid, notices }) {
   const [step, setStep] = useState(0)
   const [animate, setAnimate] = useState(true)
   const [paused, setPaused] = useState(false)
   const count = notices.length
-  const loop = count > 1 && !reducedMotion()
+  const fade = reducedMotion()
   useEffect(() => { setStep(0) }, [count])
   useEffect(() => {
-    if (count < 2 || paused) return
-    const t = setInterval(() => setStep((i) => (loop ? i + 1 : (i + 1) % count)), SLIDE_MS)
+    if (paused) return
+    const t = setInterval(() => setStep((i) => i + 1), SLIDE_MS)
     return () => clearInterval(t)
-  }, [count, paused, loop])
+  }, [count, paused, fade])
   // 맨 끝(첫 공지 복사본)에 닿으면 애니메이션 없이 처음으로 되돌린다.
-  const onEnd = () => {
-    if (loop && step >= count) {
+  const onEnd = (e) => {
+    if (e.target === e.currentTarget && !fade && step >= count) {
       setAnimate(false)
       setStep(0)
     }
@@ -49,19 +52,24 @@ function NoticeTicker({ gid, notices }) {
   }, [animate])
   const index = step % count
   const current = notices[index]
-  const slides = loop ? [...notices, notices[0]] : notices
   return (
     <Link to={`/g/${gid}/notice/${current.id}`} className="notice-bar" aria-label={`공지 열기: ${current.title}`}
-      onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setPaused(true)} onPointerLeave={() => setPaused(false)}>
       <span className="notice-tag"><MegaphoneIcon width={16} height={16} />공지</span>
       <span className="notice-window">
-        <span className={`notice-track ${animate ? '' : 'no-anim'}`} style={{ transform: `translateX(-${step * 100}%)` }} onTransitionEnd={onEnd}>
-          {slides.map((n, i) => (
-            <span key={`${n.id}-${i}`} className="notice-slide" aria-hidden={i !== step}>
-              <span className="ellipsis text-14 medium">{noticeLine(n)}</span>
-            </span>
-          ))}
-        </span>
+        {fade ? (
+          <span key={step} className="notice-slide notice-fade">
+            <span className="ellipsis text-14 medium">{noticeLine(current)}</span>
+          </span>
+        ) : (
+          <span className={`notice-track ${animate ? '' : 'no-anim'}`} style={{ transform: `translateX(-${step * 100}%)` }} onTransitionEnd={onEnd}>
+            {[...notices, notices[0]].map((n, i) => (
+              <span key={`${n.id}-${i}`} className="notice-slide" aria-hidden={i !== step}>
+                <span className="ellipsis text-14 medium">{noticeLine(n)}</span>
+              </span>
+            ))}
+          </span>
+        )}
       </span>
       {count > 1 && <span className="notice-count tabular">{index + 1}/{count}</span>}
     </Link>

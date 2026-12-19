@@ -278,7 +278,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .tabular { font-variant-numeric: tabular-nums; }
 .notice-card .notice-tag { padding: 3px 8px; border-radius: 999px; font-size: 11px; background: var(--peach-tint); color: var(--terracotta-ink); }
 .clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .notice-track { transition: none; } }
+.notice-fade { height: 100%; animation: notice-fade .5s ease; }
+@keyframes notice-fade { from { opacity: 0; } }
 .tabs { padding: 0 18px; display: flex; gap: 22px; }
 .tab { height: 46px; padding: 0 2px; border-bottom: 3px solid transparent; font-size: 15px; color: var(--muted); transition: color .2s, border-color .2s; }
 .tab.on { border-bottom-color: var(--coral); color: var(--text); font-weight: 700; }
@@ -315,7 +316,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .reveal .carousel img { transform: scale(1.05); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
 .reveal.in .carousel img { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .reveal .carousel img { opacity: 1; transform: none; transition: none; }
+  .reveal { transform: none; transition: opacity .5s ease; }
+  .reveal .carousel img { transform: none; transition: none; }
 }
 
 /* 떠 있는 하단 바 */

@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar.jsx'
 import { CalendarIcon, PinIcon } from '../components/Icons.jsx'
 import { APP_NAME } from '../config.js'
 import { eventText } from '../format.js'
+import { RecoverForm } from '../components/Recovery.jsx'
 import { KakaoButton, NameForm } from './StartPage.jsx'
 
 export default function JoinPage() {
@@ -103,6 +104,7 @@ export default function JoinPage() {
                       </>
                     )}
                     <NameForm submitLabel={g.approvalRequired ? '이름으로 참여 요청하기' : '이름으로 참여하기'} onDone={afterName} />
+                    <RecoverForm />
                   </>
                 )}
               </>

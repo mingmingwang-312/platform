@@ -181,4 +181,57 @@ class ApiFlowTest {
         assertEquals(1, mine["ended"].size())
         postJson("/api/groups/$gid/posts", minji, """{"body":"x"}""").andExpect { status { isForbidden() } }
     }
+
+    @Test
+    fun guestRecovery() {
+        val token = guest("복구")
+        val gid = json(postJson("/api/groups", token, """{"name":"복구 모임","approvalRequired":false}""")
+            .andExpect { status { isCreated() } })["id"].asLong()
+
+        val code = json(getAuth("/api/me/recovery", token).andExpect { status { isOk() } })["code"].asString()
+        assertEquals(10, code.length)
+        // 다시 물어도 같은 코드
+        assertEquals(code, json(getAuth("/api/me/recovery", token))["code"].asString())
+
+        // 다른 브라우저에서 소문자·하이픈 섞어 넣어도 같은 계정으로 들어온다
+        val typed = code.lowercase().chunked(5).joinToString("-")
+        val res = json(mockMvc.post("/api/auth/recover") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"$typed"}"""
+        }.andExpect { status { isOk() } })
+        assertEquals("복구", res["user"]["name"].asString())
+        val newToken = res["token"].asString()
+        getAuth("/api/groups/$gid", newToken).andExpect { status { isOk() } }
+
+        // 틀린 코드
+        mockMvc.post("/api/auth/recover") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"AAAAAAAAAA"}"""
+            header("X-Forwarded-For", "203.0.113.9")
+        }.andExpect { status { isBadRequest() } }
+
+        // 새 코드로 바꾸면 예전 코드는 못 쓴다
+        val rotated = json(postJson("/api/me/recovery/rotate", newToken))["code"].asString()
+        assertTrue(rotated != code)
+        mockMvc.post("/api/auth/recover") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"$code"}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun recoveryRateLimit() {
+        repeat(10) {
+            mockMvc.post("/api/auth/recover") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"code":"BBBBBBBBBB"}"""
+                header("X-Forwarded-For", "198.51.100.7")
+            }.andExpect { status { isBadRequest() } }
+        }
+        mockMvc.post("/api/auth/recover") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"code":"BBBBBBBBBB"}"""
+            header("X-Forwarded-For", "198.51.100.7")
+        }.andExpect { status { isTooManyRequests() } }
+    }
 }

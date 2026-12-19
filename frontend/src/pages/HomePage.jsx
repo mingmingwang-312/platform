@@ -6,6 +6,7 @@ import { AvatarStack } from '../components/Avatar.jsx'
 import Avatar from '../components/Avatar.jsx'
 import Drawer from '../components/Drawer.jsx'
 import { PushBanner } from '../components/PushPrompt.jsx'
+import { RecoveryBanner } from '../components/Recovery.jsx'
 import { BellIcon, MenuIcon, PlusIcon } from '../components/Icons.jsx'
 import { APP_NAME } from '../config.js'
 import { LogoWordmark } from '../components/Logo.jsx'
@@ -83,6 +84,7 @@ export default function HomePage() {
           <h1 className="h1">{user.name}님의 모임</h1>
           {data && <p className="text-14 muted">진행 중 {data.active.length}개 · 지난 모임 {data.ended.length}개</p>}
         </div>
+        {data?.active.length > 0 && user.guest && <RecoveryBanner />}
         {data?.active.length > 0 && <PushBanner />}
         <Link to="/new" className="btn primary big"><PlusIcon width={20} height={20} />새 모임 만들기</Link>
         {data && (

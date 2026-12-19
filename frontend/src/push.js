@@ -1,5 +1,6 @@
 // 휴대폰 알림(웹 푸시) 켜기·끄기
 import { api } from './api.js'
+import { inAppBrowser } from './inapp.js'
 
 const DISMISS_KEY = 'gruping.pushPromptHidden'
 
@@ -14,9 +15,11 @@ export function registerServiceWorker() {
 
 /**
  * 지금 이 기기의 알림 상태.
- * on: 켜짐 / off: 켤 수 있음 / denied: 차단됨 / ios-install: 아이폰은 홈 화면에 추가해야 함 / unsupported: 이 브라우저는 안 됨
+ * on: 켜짐 / off: 켤 수 있음 / denied: 차단됨 / inapp: 카카오톡 등 앱 안 브라우저 /
+ * ios-install: 아이폰은 홈 화면에 추가해야 함 / unsupported: 이 브라우저는 안 됨
  */
 export async function pushState() {
+  if (inAppBrowser()) return 'inapp'
   if (isIOS() && !isStandalone()) return 'ios-install'
   if (!supported()) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'

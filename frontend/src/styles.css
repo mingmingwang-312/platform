@@ -373,3 +373,4 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .push-banner-close { position: absolute; top: 6px; right: 6px; }
 .push-setting { margin: 0 12px 10px; border-radius: 14px; background: #fff; overflow: hidden; }
 .push-note { padding: 0 16px 12px; }
+.feed > .push-banner { margin: 8px 12px; border: 1px solid var(--line-soft); }

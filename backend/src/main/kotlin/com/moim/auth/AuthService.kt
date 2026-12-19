@@ -7,11 +7,14 @@ import com.moim.user.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
+import java.time.Duration
+import java.time.Instant
 import java.util.HexFormat
 
 @Service
 class AuthService(
     private val tokens: AuthTokenRepository,
+    private val handoffs: LoginHandoffRepository,
     private val users: UserRepository,
     private val kakao: KakaoClient,
 ) {
@@ -48,6 +51,23 @@ class AuthService(
     @Transactional
     fun logout(token: String) = tokens.deleteById(token)
 
+    /** 다른 브라우저에서 같은 계정으로 이어 들어갈 코드. 30분 동안 쓸 수 있다. */
+    @Transactional
+    fun createHandoff(userId: Long): String {
+        handoffs.deleteAllByExpiresAtBefore(Instant.now())
+        val code = HexFormat.of().formatHex(ByteArray(24).also(random::nextBytes))
+        handoffs.save(LoginHandoff(code, userId, Instant.now().plus(HANDOFF_TTL)))
+        return code
+    }
+
+    @Transactional
+    fun useHandoff(code: String): Pair<String, User> {
+        val handoff = handoffs.findById(code.trim()).orElse(null)?.takeIf { it.expiresAt.isAfter(Instant.now()) }
+            ?: throw NotFoundException("링크가 만료됐어요. 다시 열어 주세요.")
+        val user = users.findById(handoff.userId).orElseThrow { NotFoundException("사용자를 찾을 수 없어요.") }
+        return issue(user) to user
+    }
+
     private fun issue(user: User): String {
         val bytes = ByteArray(32).also(random::nextBytes)
         val token = HexFormat.of().formatHex(bytes)
@@ -56,6 +76,8 @@ class AuthService(
     }
 
     companion object {
+        private val HANDOFF_TTL: Duration = Duration.ofMinutes(30)
+
         fun cleanName(name: String): String {
             val n = name.trim().replace(Regex("\\s+"), " ")
             if (n.isEmpty()) throw BadRequestException("이름을 적어 주세요.")

@@ -23,6 +23,20 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
+    // 다른 브라우저(카카오톡 → 휴대폰 브라우저, Safari → 홈 화면 앱)에서 넘어온 경우 로그인을 이어받는다.
+    // 이미 로그인돼 있으면 주소의 코드는 그대로 둔다(아이폰에서 홈 화면에 추가할 때 이 주소가 쓰인다).
+    const params = new URLSearchParams(window.location.search)
+    const handoff = params.get('handoff')
+    if (handoff && !tokenStore.get()) {
+      params.delete('handoff')
+      const rest = params.toString()
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
+      api.useHandoff(handoff)
+        .then(({ token, user }) => { tokenStore.set(token); setUser(user) })
+        .catch(() => {})
+        .finally(() => setReady(true))
+      return
+    }
     if (!tokenStore.get()) {
       setReady(true)
       return

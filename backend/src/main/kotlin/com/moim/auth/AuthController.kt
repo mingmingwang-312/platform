@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -46,6 +47,16 @@ class AuthController(
     @PostMapping("/auth/kakao")
     fun kakao(@RequestBody req: KakaoLoginRequest, @LoginUser userId: Long?): AuthResponse {
         val (token, user) = authService.kakaoLogin(req.code, req.redirectUri, userId)
+        return AuthResponse(token, UserDto.of(user))
+    }
+
+    /** 지금 로그인을 다른 브라우저로 이어 갈 코드(카카오톡 → 휴대폰 브라우저 등). */
+    @PostMapping("/auth/handoff")
+    fun createHandoff(@LoginUser userId: Long) = mapOf("code" to authService.createHandoff(userId))
+
+    @PostMapping("/auth/handoff/{code}")
+    fun useHandoff(@PathVariable code: String): AuthResponse {
+        val (token, user) = authService.useHandoff(code)
         return AuthResponse(token, UserDto.of(user))
     }
 

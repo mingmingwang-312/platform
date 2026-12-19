@@ -1,7 +1,7 @@
 {
+  "id": "/",
   "name": "Gruping",
   "short_name": "Gruping",
-  "start_url": "/",
   "display": "standalone",
   "background_color": "#D3EFF0",
   "theme_color": "#D3EFF0",

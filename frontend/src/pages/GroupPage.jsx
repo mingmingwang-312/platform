@@ -7,6 +7,7 @@ import PostCard from '../components/PostCard.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
 import { inviteUrl, shortEvent } from '../format.js'
+import { PushBanner } from '../components/PushPrompt.jsx'
 
 const FILTERS = [
   { key: '', label: '전체' },
@@ -195,6 +196,7 @@ export default function GroupPage() {
       </div>
 
       <main className="feed">
+        <PushBanner />
         {posts?.length === 0 && (
           <div className="empty-feed">
             {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}

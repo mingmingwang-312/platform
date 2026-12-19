@@ -9,15 +9,42 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    api.config().then(setConfig).catch(() => {})
+    // 서버가 잠들었다 깨거나 재배포 중이면 첫 요청이 실패할 수 있어서, 성공할 때까지 간격을 늘려 가며 다시 묻는다.
+    let stopped = false
+    let timer
+    const loadConfig = (wait = 2000) => {
+      api.config().then((c) => { if (!stopped) setConfig(c) }).catch(() => {
+        if (!stopped) timer = setTimeout(() => loadConfig(Math.min(wait * 2, 30000)), wait)
+      })
+    }
+    loadConfig()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [])
+
+  useEffect(() => {
     if (!tokenStore.get()) {
       setReady(true)
       return
     }
-    api.me()
-      .then(setUser)
-      .catch(() => tokenStore.clear())
-      .finally(() => setReady(true))
+    // 로그인 정보가 정말 무효(401)일 때만 지운다. 서버가 잠시 안 될 때(잠에서 깨는 중, 재배포 중)는
+    // 지우지 않고 다시 시도한다. 지워 버리면 게스트는 내 모임을 잃는다.
+    let stopped = false
+    let timer
+    const loadMe = (wait = 2000) => {
+      api.me()
+        .then((u) => { if (!stopped) { setUser(u); setReady(true) } })
+        .catch((e) => {
+          if (stopped) return
+          if (e.status === 401) {
+            tokenStore.clear()
+            setReady(true)
+          } else {
+            timer = setTimeout(() => loadMe(Math.min(wait * 2, 15000)), wait)
+          }
+        })
+    }
+    loadMe()
+    return () => { stopped = true; clearTimeout(timer) }
   }, [])
 
   const signIn = useCallback(({ token, user }) => {

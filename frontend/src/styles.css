@@ -140,11 +140,16 @@ input:not([type=checkbox]):not([type=file]), textarea {
 textarea { resize: vertical; line-height: 1.5; }
 input:focus, textarea:focus { outline: none; border-color: var(--coral); box-shadow: 0 0 0 3px rgb(199 123 96 / 0.22); }
 input.narrow { width: 88px !important; }
-.plain-textarea { border: 0 !important; padding: 4px 0 !important; box-shadow: none !important; font-size: 16px !important; min-height: 120px; }
+.plain-textarea { border: 0 !important; padding: 14px 16px !important; border-radius: 14px !important; box-shadow: none !important; font-size: 16px !important; min-height: 140px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 500; cursor: pointer; }
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); margin: 0; flex: none; }
 .settings { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 16px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.settings legend { padding: 0 6px; margin-left: -6px; }
+/* fieldset은 기본으로 내용 너비보다 좁아지지 않아서 휴대폰에서 밖으로 넘친다. 제목(legend)도 테두리 위에 걸치지 않게 안쪽에 둔다. */
+fieldset { min-width: 0; }
+.settings { padding-top: 12px; }
+.settings legend { float: left; width: 100%; padding: 0; margin: 0; }
+.settings legend + * { clear: both; }
+.settings input, .settings .field { min-width: 0; }
 .setting { display: flex; flex-direction: column; gap: 6px; }
 .setting + .setting { border-top: 1px solid var(--line-soft); padding-top: 6px; }
 .sub-field { padding: 0 0 8px 30px; }
@@ -340,7 +345,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .photo-thumb button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; background: rgb(43 36 32 / 0.7); color: #fff; display: flex; align-items: center; justify-content: center; }
 .photo-add { flex: none; width: 88px; height: 88px; border-radius: 12px; border: 1.5px dashed var(--text); background: rgb(255 255 255 / 0.45); color: var(--text); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .write-tools { display: flex; gap: 4px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
-.place-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: rgb(255 255 255 / 0.55); }
+.place-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--stone); }
 
 /* 멤버 */
 .member-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 16px; min-height: 60px; }

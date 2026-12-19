@@ -18,7 +18,7 @@ class WebConfig(
 
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/api/**")
-            .allowedOrigins(*properties.corsOrigins.toTypedArray())
+            .allowedOriginPatterns(*properties.corsOrigins.toTypedArray())
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
     }
 }

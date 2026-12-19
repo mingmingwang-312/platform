@@ -145,8 +145,7 @@ class PostService(
         val author = access.user(userId)
         val mentioned = saveMentions(post, listOfNotNull(title, body).joinToString(" "))
         if (mentioned.isNotEmpty()) {
-            // 공지에서 태그된 사람도 휴대폰 알림은 받는다.
-            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${author.name}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}", sendPush = isNotice && req.notifyAll)
+            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${author.name}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}")
         }
         if (isNotice && req.notifyAll) {
             val others = access.activeMembers(groupId).map { it.userId } - mentioned.toSet()

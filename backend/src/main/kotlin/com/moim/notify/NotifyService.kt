@@ -46,8 +46,7 @@ class NotifyService(
     private val push: PushService,
 ) {
     /**
-     * 앱 안 알림을 남긴다. 공지 알림은 휴대폰 알림(웹 푸시)으로도 보낸다.
-     * [sendPush]로 공지가 아닌 알림도 휴대폰으로 보낼 수 있다.
+     * 앱 안 알림을 남긴다. 공지·태그(답글 포함) 알림은 휴대폰 알림(웹 푸시)으로도 보낸다.
      */
     @Transactional
     fun notify(
@@ -57,7 +56,7 @@ class NotifyService(
         postId: Long?,
         actorId: Long?,
         text: String,
-        sendPush: Boolean = type == NotificationType.NOTICE,
+        sendPush: Boolean = type == NotificationType.NOTICE || type == NotificationType.MENTION,
     ) {
         val targets = userIds.toSet() - setOfNotNull(actorId)
         if (targets.isEmpty()) return

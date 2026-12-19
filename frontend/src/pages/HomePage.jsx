@@ -7,6 +7,7 @@ import Avatar from '../components/Avatar.jsx'
 import Drawer from '../components/Drawer.jsx'
 import { BellIcon, MenuIcon, PlusIcon } from '../components/Icons.jsx'
 import { APP_NAME } from '../config.js'
+import { LogoWordmark } from '../components/Logo.jsx'
 import { dayText, eventText } from '../format.js'
 import { KakaoButton } from './StartPage.jsx'
 
@@ -66,7 +67,7 @@ export default function HomePage() {
       <header className="appbar">
         <div className="row gap-4">
           <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
-          <span className="strong text-18">{APP_NAME}</span>
+          <span className="appbar-logo"><LogoWordmark height={26} title={APP_NAME} /></span>
         </div>
         <div className="row gap-4">
           <Link to="/notifications" className="icon-btn rel" aria-label={hasUnread ? `알림 ${unread.notifications + unread.messages}개` : '알림'}>

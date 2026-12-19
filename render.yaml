@@ -21,3 +21,5 @@ services:
         value: https://gruping-iota.vercel.app,https://gruping-*-vlvmfvkdl2-5685.vercel.app,http://localhost:5173
       - key: KAKAO_REST_API_KEY
         sync: false # 카카오 로그인을 쓸 때만
+      - key: KAKAO_CLIENT_SECRET
+        sync: false # 카카오 REST API 키의 클라이언트 시크릿(새 앱은 기본으로 켜져 있음)

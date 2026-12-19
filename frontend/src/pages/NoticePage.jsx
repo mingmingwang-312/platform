@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { AvatarStack } from '../components/Avatar.jsx'
 import Comments from '../components/Comments.jsx'
 import { CopyIcon, MoreIcon, PinIcon } from '../components/Icons.jsx'
+import ImageCarousel from '../components/ImageCarousel.jsx'
 import Poll from '../components/Poll.jsx'
 import RichText from '../components/RichText.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
@@ -48,6 +49,7 @@ export function NoticeBody({ post, setPost, group }) {
         <h2 className="notice-title">{post.title}</h2>
         {post.body && <RichText className="text-15 lh-16" text={post.body} />}
       </div>
+      {post.images.length > 0 && <ImageCarousel urls={post.images} />}
 
       {post.eventAt && (
         <section className="place-card" aria-label="일정과 장소">

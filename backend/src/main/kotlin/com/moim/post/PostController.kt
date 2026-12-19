@@ -65,7 +65,7 @@ class PostController(private val service: PostService, private val storage: Imag
     @PostMapping("/posts/{postId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     fun addComment(@LoginUser userId: Long, @PathVariable postId: Long, @RequestBody req: CommentRequest) =
-        service.addComment(postId, userId, req.body)
+        service.addComment(postId, userId, req.body, req.parentId)
 
     @DeleteMapping("/comments/{commentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

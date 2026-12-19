@@ -80,8 +80,16 @@ data class UpdatePostRequest(
     val pinned: Boolean? = null,
 )
 
-data class CommentDto(val id: Long, val author: AuthorDto, val body: String, val createdAt: Instant, val canDelete: Boolean)
-data class CommentRequest(val body: String)
+data class CommentDto(
+    val id: Long,
+    val author: AuthorDto,
+    val body: String,
+    val createdAt: Instant,
+    val canDelete: Boolean,
+    val parentId: Long?,
+    val replies: List<CommentDto> = emptyList(),
+)
+data class CommentRequest(val body: String, val parentId: Long? = null)
 data class VoteRequest(val optionId: Long)
 data class AttendanceRequest(val status: AttendanceStatus?)
 data class AttendeeDto(val user: UserDto, val role: Role?, val status: AttendanceStatus)

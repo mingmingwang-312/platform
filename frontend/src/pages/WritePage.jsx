@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
-import { CloseIcon, PhotoIcon, PinIcon } from '../components/Icons.jsx'
+import { CloseIcon, PhotoIcon, PinIcon, PollIcon } from '../components/Icons.jsx'
 import MentionTextarea from '../components/MentionTextarea.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
@@ -12,7 +12,6 @@ import { shortDate } from '../format.js'
 const TYPES = [
   { key: 'POST', label: '게시글' },
   { key: 'NOTICE', label: '공지' },
-  { key: 'POLL', label: '투표' },
 ]
 const MAX_PHOTOS = 10
 const placeLabel = (i) => `${i + 1}차`
@@ -30,7 +29,7 @@ export default function WritePage() {
 
   const [group, setGroup] = useState(null)
   const [members, setMembers] = useState([])
-  const [type, setType] = useState(params.get('type') === 'NOTICE' ? 'NOTICE' : params.get('type') === 'POLL' ? 'POLL' : 'POST')
+  const [type, setType] = useState(params.get('type') === 'NOTICE' ? 'NOTICE' : 'POST')
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [photos, setPhotos] = useState([]) // { file, url }
@@ -46,7 +45,7 @@ export default function WritePage() {
   const [archivePrevious, setArchivePrevious] = useState(true)
   const [pinned, setPinned] = useState(true)
   const [notifyAll, setNotifyAll] = useState(true)
-  const [withPoll, setWithPoll] = useState(false)
+  const [withPoll, setWithPoll] = useState(params.get('type') === 'POLL')
   // 투표
   const [options, setOptions] = useState(['', ''])
   const [deadline, setDeadline] = useState('')
@@ -101,10 +100,11 @@ export default function WritePage() {
   const submit = async () => {
     setError('')
     const pollOptions = options.map((o) => o.trim()).filter(Boolean)
-    if (type === 'POST' && !body.trim() && photos.length === 0) return setError('내용이나 사진을 넣어 주세요.')
-    if (type !== 'POST' && !title.trim()) return setError(type === 'POLL' ? '투표 질문을 적어 주세요.' : '공지 제목을 적어 주세요.')
+    const poll = withPoll && !editId
+    if (type === 'POST' && !body.trim() && photos.length === 0 && !poll) return setError('내용이나 사진을 넣어 주세요.')
+    if (type === 'NOTICE' && !title.trim()) return setError('공지 제목을 적어 주세요.')
     if (type === 'NOTICE' && withEvent && !date) return setError('일정 날짜를 골라 주세요.')
-    if ((type === 'POLL' || (type === 'NOTICE' && withPoll)) && pollOptions.length < 2) return setError('투표 선택지를 두 개 이상 적어 주세요.')
+    if (poll && pollOptions.length < 2) return setError('투표 선택지를 두 개 이상 적어 주세요.')
     setBusy(true)
     try {
       const eventAt = type === 'NOTICE' && withEvent ? `${date}T${time || '00:00'}` : null
@@ -119,7 +119,7 @@ export default function WritePage() {
       const imageUrls = photos.length ? (await api.upload(photos.map((p) => p.file))).urls : []
       const created = await api.createPost(gid, {
         type,
-        title: type === 'POST' ? null : title,
+        title: type === 'POST' && !poll ? null : title,
         body,
         imageUrls,
         eventAt,
@@ -128,7 +128,7 @@ export default function WritePage() {
         archivePrevious,
         pinned,
         notifyAll,
-        pollOptions: type === 'POLL' || (type === 'NOTICE' && withPoll) ? pollOptions : [],
+        pollOptions: poll ? pollOptions : [],
         pollDeadline: deadline ? `${deadline}T23:59` : null,
       })
       navigate(type === 'NOTICE' ? `/g/${gid}/notice/${created.id}` : `/g/${gid}`, { replace: true })
@@ -138,8 +138,24 @@ export default function WritePage() {
     }
   }
 
-  const heading = editId ? '공지 수정' : type === 'NOTICE' ? '공지 쓰기' : type === 'POLL' ? '투표 올리기' : '게시글 쓰기'
+  const heading = editId ? '공지 수정' : type === 'NOTICE' ? '공지 쓰기' : '게시글 쓰기'
   const submitLabel = editId ? '저장' : type === 'POST' ? '올리기' : '등록'
+
+  const photoSection = photos.length > 0 && (
+    <div className="col gap-8">
+      <span className="text-13 muted">사진 {photos.length} / {MAX_PHOTOS}</span>
+      <div className="photo-row">
+        {photos.map((p, i) => (
+          <div key={p.url} className="photo-thumb" style={{ backgroundImage: `url(${p.url})` }}>
+            <button type="button" aria-label={`사진 ${i + 1} 빼기`} onClick={() => removePhoto(i)}><CloseIcon width={14} height={14} /></button>
+          </div>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <button type="button" className="photo-add" aria-label="사진 추가" onClick={() => fileRef.current.click()}><PhotoIcon />추가</button>
+        )}
+      </div>
+    </div>
+  )
 
   const pollFields = (
     <div className="col gap-8">
@@ -193,21 +209,7 @@ export default function WritePage() {
             <label className="sr-only" htmlFor="post-body">글 내용</label>
             <MentionTextarea id="post-body" textareaRef={bodyRef} rows={5} value={body} onChange={setBody} members={members} meId={user.id}
               placeholder="모임 사람들과 나누고 싶은 이야기를 적어 주세요. @로 멤버를 태그할 수 있어요." className="plain-textarea" maxLength={4000} />
-            {photos.length > 0 && (
-              <div className="col gap-8">
-                <span className="text-13 muted">사진 {photos.length} / {MAX_PHOTOS}</span>
-                <div className="photo-row">
-                  {photos.map((p, i) => (
-                    <div key={p.url} className="photo-thumb" style={{ backgroundImage: `url(${p.url})` }}>
-                      <button type="button" aria-label={`사진 ${i + 1} 빼기`} onClick={() => removePhoto(i)}><CloseIcon width={14} height={14} /></button>
-                    </div>
-                  ))}
-                  {photos.length < MAX_PHOTOS && (
-                    <button type="button" className="photo-add" aria-label="사진 추가" onClick={() => fileRef.current.click()}><PhotoIcon />추가</button>
-                  )}
-                </div>
-              </div>
-            )}
+            {photoSection}
             {place && (
               <span className="place-chip text-14">
                 <PinIcon width={16} height={16} />{place.name}
@@ -218,10 +220,21 @@ export default function WritePage() {
               <button type="button" className="icon-btn" aria-label="사진 첨부" onClick={() => fileRef.current.click()} disabled={photos.length >= MAX_PHOTOS}><PhotoIcon /></button>
               <button type="button" className="icon-btn strong text-18" aria-label="멤버 태그" onClick={insertAt}>@</button>
               <button type="button" className="icon-btn" aria-label="위치 첨부" onClick={() => setPlaceSheet(true)}><PinIcon /></button>
+              <button type="button" className={`icon-btn ${withPoll ? 'green' : ''}`} aria-label={withPoll ? '투표 빼기' : '투표 추가'} aria-pressed={withPoll} onClick={() => setWithPoll(!withPoll)}><PollIcon /></button>
             </div>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden onChange={addPhotos} />
+            {withPoll && (
+              <fieldset className="settings col gap-8">
+                <div className="row between">
+                  <span className="field-label">투표</span>
+                  <button type="button" className="text-btn muted text-13" onClick={() => setWithPoll(false)}>빼기</button>
+                </div>
+                <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="질문 (선택, 예: 2차 어디로 갈까요?)" aria-label="투표 질문" />
+                {pollFields}
+              </fieldset>
+            )}
           </>
         )}
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden onChange={addPhotos} />
 
         {type === 'NOTICE' && (
           <>
@@ -233,6 +246,14 @@ export default function WritePage() {
               <span className="field-label">내용</span>
               <MentionTextarea rows={3} value={body} onChange={setBody} members={members} meId={user.id} maxLength={4000} placeholder="회비, 준비물 같은 안내를 적어 주세요" />
             </label>
+            {!editId && (
+              <>
+                {photoSection}
+                {photos.length === 0 && (
+                  <button type="button" className="btn ghost dashed" onClick={() => fileRef.current.click()}><PhotoIcon width={18} height={18} />사진 붙이기</button>
+                )}
+              </>
+            )}
             <fieldset className="settings">
               <legend className="field-label">
                 <label className="check"><input type="checkbox" checked={withEvent} onChange={(e) => setWithEvent(e.target.checked)} />모임 일정 붙이기</label>
@@ -285,16 +306,6 @@ export default function WritePage() {
               {!editId && <label className="toggle-row"><span className="text-15">투표 같이 올리기</span><input type="checkbox" className="switch" checked={withPoll} onChange={(e) => setWithPoll(e.target.checked)} /></label>}
             </div>
             {withPoll && !editId && pollFields}
-          </>
-        )}
-
-        {type === 'POLL' && (
-          <>
-            <label className="field">
-              <span className="field-label">질문</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="예: 2차 장소 어디로 갈까요?" />
-            </label>
-            {pollFields}
           </>
         )}
 

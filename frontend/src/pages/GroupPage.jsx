@@ -10,14 +10,44 @@ import { inviteUrl, shortEvent } from '../format.js'
 
 const FILTERS = [
   { key: '', label: '전체' },
-  { key: 'photo', label: '사진' },
-  { key: 'poll', label: '투표' },
-  { key: 'mention', label: '나를 태그' },
+  { key: 'notice', label: '공지' },
+  { key: 'post', label: '게시글' },
 ]
+const SLIDE_MS = 3500
 
 export function noticeLine(n) {
   if (!n.eventAt) return n.title
   return [shortEvent(n.eventAt), n.placeName, n.going != null ? `참석 ${n.going}명` : null].filter(Boolean).join(' · ')
+}
+
+/** 상단 공지 줄. 공지가 여러 개면 차례대로 위로 넘어간다. */
+function NoticeTicker({ gid, notices }) {
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const count = notices.length
+  useEffect(() => { setIndex(0) }, [count])
+  useEffect(() => {
+    if (count < 2 || paused) return
+    const t = setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_MS)
+    return () => clearInterval(t)
+  }, [count, paused])
+  const current = notices[Math.min(index, count - 1)]
+  return (
+    <Link to={`/g/${gid}/notice/${current.id}`} className="notice-bar" aria-label={`공지 열기: ${current.title}`}
+      onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <MegaphoneIcon width={18} height={18} className="notice-ink" />
+      <span className="notice-tag">공지</span>
+      <span className="notice-window grow">
+        <span className="notice-track" style={{ transform: `translateY(-${index * 20}px)` }}>
+          {notices.map((n, i) => (
+            <span key={n.id} className="notice-slide ellipsis text-14 medium" aria-hidden={i !== index}>{noticeLine(n)}</span>
+          ))}
+        </span>
+      </span>
+      {count > 1 && <span className="notice-ink text-12 tabular">{index + 1}/{count}</span>}
+      <ChevronIcon width={16} height={16} className="notice-ink" />
+    </Link>
+  )
 }
 
 export default function GroupPage() {
@@ -98,13 +128,7 @@ export default function GroupPage() {
       {group.ended && <div className="ended-bar">끝난 모임이에요. 기록은 계속 볼 수 있어요.</div>}
 
       {first ? (
-        <Link to={`/g/${gid}/notice/${first.id}`} className="notice-bar" aria-label={`고정 공지 열기: ${first.title}`}>
-          <MegaphoneIcon width={18} height={18} className="notice-ink" />
-          <span className="notice-tag">공지</span>
-          <span className="grow ellipsis text-14 medium">{noticeLine(first)}</span>
-          {notices.length > 1 && <span className="notice-ink text-12">1/{notices.length}</span>}
-          <ChevronIcon width={16} height={16} className="notice-ink" />
-        </Link>
+        <NoticeTicker gid={gid} notices={notices} />
       ) : manager && !group.ended ? (
         <Link to={`/g/${gid}/write?type=NOTICE`} className="notice-bar empty">
           <MegaphoneIcon width={18} height={18} className="notice-ink" />
@@ -129,7 +153,7 @@ export default function GroupPage() {
       <main className="feed">
         {posts?.length === 0 && (
           <div className="empty-feed">
-            {filter === 'mention' ? '나를 태그한 글이 없어요.' : filter ? '아직 글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
+            {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
           </div>
         )}
         {posts?.map((p) => <PostCard key={p.id} post={p} onChange={updatePost} />)}

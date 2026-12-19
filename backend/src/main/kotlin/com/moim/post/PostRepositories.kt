@@ -43,6 +43,7 @@ interface CommentRepository : JpaRepository<Comment, Long> {
     fun findAllByPostIdOrderById(postId: Long): List<Comment>
     fun countByPostId(postId: Long): Long
     fun deleteAllByPostId(postId: Long)
+    fun deleteAllByParentId(parentId: Long)
 }
 
 interface PostLikeRepository : JpaRepository<PostLike, Long> {

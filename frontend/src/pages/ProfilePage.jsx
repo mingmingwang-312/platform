@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { useToast } from '../components/Toast.jsx'
+import { RecoveryCard } from '../components/Recovery.jsx'
 import { KakaoButton } from './StartPage.jsx'
 
 export default function ProfilePage() {
@@ -47,6 +48,7 @@ export default function ProfilePage() {
           </label>
           <button className="btn primary" disabled={busy || !name.trim() || name === user.name}>이름 저장</button>
         </form>
+        {user.guest && <RecoveryCard />}
         {user.guest && config.kakaoLogin && (
           <div className="col gap-8">
             <p className="text-13 muted lh">카카오를 연결하면 카카오 프로필 이름과 사진을 쓰고, 다른 기기에서도 내 모임을 볼 수 있어요.</p>
@@ -56,7 +58,7 @@ export default function ProfilePage() {
         <button className="btn ghost" onClick={async () => { await signOut(); navigate('/') }}>
           {user.guest ? '이 기기에서 나가기' : '로그아웃'}
         </button>
-        {user.guest && <p className="text-12 muted lh">게스트는 이 기기에서만 내 모임을 볼 수 있어요. 나가면 다시 들어올 수 없어요.</p>}
+        {user.guest && <p className="text-12 muted lh">나가기 전에 복구 코드를 챙겨 두세요. 코드가 없으면 이 계정으로 다시 들어올 수 없어요.</p>}
       </main>
     </div>
   )

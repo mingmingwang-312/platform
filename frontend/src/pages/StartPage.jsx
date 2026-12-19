@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { APP_NAME } from '../config.js'
 import { LogoWordmark } from '../components/Logo.jsx'
+import { RecoverForm } from '../components/Recovery.jsx'
 
 export function KakaoButton({ children = '카카오로 시작하기', returnTo }) {
   const { startKakao } = useAuth()
@@ -61,6 +62,7 @@ export default function StartPage() {
           </>
         )}
         <NameForm />
+        <RecoverForm />
       </div>
     </div>
   )

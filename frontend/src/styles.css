@@ -373,3 +373,14 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .push-banner-close { position: absolute; top: 6px; right: 6px; }
 .push-setting { margin: 0 12px 10px; border-radius: 14px; background: #fff; overflow: hidden; }
 .push-note { padding: 0 16px 12px; }
+
+/* 게스트 복구 코드 */
+.recover-toggle { align-self: center; min-height: 40px; }
+.recover-form { padding-top: 4px; }
+.recover-form input { letter-spacing: 0.06em; text-transform: uppercase; }
+.recover-form input::placeholder { letter-spacing: 0; text-transform: none; }
+.recovery-card { background: #fff; border-radius: 16px; padding: 16px; }
+.recovery-code { font-size: 22px; font-weight: 700; letter-spacing: 0.12em; text-align: center; padding: 12px; border-radius: 10px; background: var(--line-soft); user-select: all; font-variant-numeric: tabular-nums; }
+.recovery-card .btn.mini { flex: 1; }
+.recovery-rotate { align-self: flex-start; min-height: 32px; padding: 0; }
+.recover-switch { padding-top: 48px; }

@@ -21,6 +21,10 @@ class User(
 
     var profileImageUrl: String? = null,
 
+    /** 게스트가 다른 브라우저·기기에서 자기 계정으로 다시 들어올 때 쓰는 복구 코드. 처음 볼 때 만든다. */
+    @Column(unique = true, length = 10)
+    var recoveryCode: String? = null,
+
     @Column(nullable = false, length = 7)
     var color: String = PALETTE.random(),
 
@@ -39,6 +43,7 @@ class User(
 
 interface UserRepository : JpaRepository<User, Long> {
     fun findByKakaoId(kakaoId: Long): User?
+    fun findByRecoveryCode(recoveryCode: String): User?
 }
 
 data class UserDto(

@@ -15,6 +15,7 @@ import PastGroupsPage from './pages/PastGroupsPage.jsx'
 import PastNoticesPage from './pages/PastNoticesPage.jsx'
 import PostPage from './pages/PostPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import RecoverPage from './pages/RecoverPage.jsx'
 import StartPage from './pages/StartPage.jsx'
 import WritePage from './pages/WritePage.jsx'
 
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/" element={<NeedUser><HomePage /></NeedUser>} />
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/auth/kakao" element={<KakaoCallbackPage />} />
+        <Route path="/r/:code" element={<RecoverPage />} />
         <Route path="/new" element={<NeedUser><CreateGroupPage /></NeedUser>} />
         <Route path="/past" element={<NeedUser><PastGroupsPage /></NeedUser>} />
         <Route path="/me" element={<NeedUser><ProfilePage /></NeedUser>} />

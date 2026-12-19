@@ -1,5 +1,6 @@
 package com.moim.auth
 
+import com.moim.common.BadRequestException
 import com.moim.common.NotFoundException
 import com.moim.config.MoimProperties
 import com.moim.user.UserDto
@@ -20,6 +21,8 @@ data class GuestRequest(val name: String)
 data class KakaoLoginRequest(val code: String, val redirectUri: String)
 data class AuthResponse(val token: String, val user: UserDto)
 data class UpdateMeRequest(val name: String)
+data class RecoverRequest(val code: String)
+data class RecoveryCodeResponse(val code: String)
 data class ConfigResponse(val kakaoLogin: Boolean)
 
 @RestController
@@ -29,6 +32,7 @@ class AuthController(
     private val users: UserRepository,
     private val kakao: KakaoClient,
     private val properties: MoimProperties,
+    private val limiter: RecoveryLimiter,
 ) {
     @GetMapping("/config")
     fun config() = ConfigResponse(kakaoLogin = properties.kakao.enabled)
@@ -48,6 +52,25 @@ class AuthController(
         val (token, user) = authService.kakaoLogin(req.code, req.redirectUri, userId)
         return AuthResponse(token, UserDto.of(user))
     }
+
+    @PostMapping("/auth/recover")
+    fun recover(@RequestBody req: RecoverRequest, request: HttpServletRequest): AuthResponse {
+        val client = RecoveryLimiter.clientKey(request)
+        limiter.check(client)
+        try {
+            val (token, user) = authService.recover(req.code)
+            return AuthResponse(token, UserDto.of(user))
+        } catch (e: BadRequestException) {
+            limiter.fail(client)
+            throw e
+        }
+    }
+
+    @GetMapping("/me/recovery")
+    fun recoveryCode(@LoginUser userId: Long) = RecoveryCodeResponse(authService.recoveryCode(userId))
+
+    @PostMapping("/me/recovery/rotate")
+    fun rotateRecoveryCode(@LoginUser userId: Long) = RecoveryCodeResponse(authService.recoveryCode(userId, rotate = true))
 
     @PostMapping("/auth/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)

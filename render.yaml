@@ -17,6 +17,7 @@ services:
       - key: DATABASE_URL
         sync: false # Neon에서 복사한 postgresql://... 주소
       - key: CORS_ORIGINS
-        value: https://gruping.vercel.app,http://localhost:5173
+        # 화면(Vercel) 주소. * 는 미리보기 배포 주소용
+        value: https://gruping-iota.vercel.app,https://gruping-*-vlvmfvkdl2-5685.vercel.app,http://localhost:5173
       - key: KAKAO_REST_API_KEY
         sync: false # 카카오 로그인을 쓸 때만

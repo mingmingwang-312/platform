@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { useAuth } from './auth.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
@@ -18,6 +19,21 @@ import StartPage from './pages/StartPage.jsx'
 import WritePage from './pages/WritePage.jsx'
 
 /** 별도 가입 없음: 처음 온 사람은 이름(또는 카카오)만 정하면 바로 쓸 수 있다. */
+/** 첫 화면을 불러오는 동안. 서버가 쉬다가 깨어나면 오래 걸릴 수 있어서 잠시 뒤 안내를 보여 준다. */
+function AppLoading() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="app">
+      <div className="loading" />
+      {slow && <p className="loading-note">불러오는 중이에요. 처음 열 때는 조금 걸릴 수 있어요.</p>}
+    </div>
+  )
+}
+
 function NeedUser({ children }) {
   const { user } = useAuth()
   return user ? children : <StartPage />
@@ -25,7 +41,7 @@ function NeedUser({ children }) {
 
 export default function App() {
   const { ready } = useAuth()
-  if (!ready) return <div className="app"><div className="loading" /></div>
+  if (!ready) return <AppLoading />
   return (
     <div className="app">
       <Routes>

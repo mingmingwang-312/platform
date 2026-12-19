@@ -5,7 +5,7 @@ export default function Avatar({ user, size = 36, square = false }) {
     width: size,
     height: size,
     borderRadius: square ? 10 : '50%',
-    background: user?.color ?? '#E6E3DC',
+    background: user?.color ?? '#C7C4C1',
     fontSize: Math.round(size * 0.4),
   }
   if (user?.profileImageUrl) {

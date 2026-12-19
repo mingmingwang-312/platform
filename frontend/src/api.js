@@ -1,4 +1,7 @@
 // Kotlin 서버와 통신하는 fetch 래퍼
+import { API_BASE } from './config.js'
+import { shrinkImage } from './image.js'
+
 const TOKEN_KEY = 'moim.token'
 
 export const tokenStore = {
@@ -25,7 +28,7 @@ async function request(method, path, body) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch(path, { method, headers, body: payload })
+  const res = await fetch(API_BASE + path, { method, headers, body: payload })
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new ApiError(res.status, data?.message ?? '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.')
@@ -71,9 +74,10 @@ export const api = {
   feed: (id, filter) => request('GET', `/api/groups/${id}/posts${qs({ filter })}`),
   notices: (id, archived) => request('GET', `/api/groups/${id}/notices${qs({ archived })}`),
   createPost: (id, body) => request('POST', `/api/groups/${id}/posts`, body),
-  upload: (files) => {
+  upload: async (files) => {
     const fd = new FormData()
-    files.forEach((f) => fd.append('images', f))
+    const shrunk = await Promise.all(files.map(shrinkImage))
+    shrunk.forEach((f) => fd.append('images', f))
     return request('POST', '/api/uploads', fd)
   },
   post: (postId) => request('GET', `/api/posts/${postId}`),

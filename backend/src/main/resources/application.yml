@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -19,7 +19,9 @@ spring:
 
 moim:
   upload-dir: ./uploads
-  cors-origins: http://localhost:5173
+  # 사진 저장 위치: file(서버 폴더) 또는 db(데이터베이스, 클라우드 배포용)
+  image-store: ${IMAGE_STORE:file}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
   # 카카오 로그인을 쓰려면 카카오 디벨로퍼스에서 받은 REST API 키를 환경변수로 넣는다.
   # KAKAO_REST_API_KEY=... (선택: KAKAO_CLIENT_SECRET=...)
   kakao:

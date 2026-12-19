@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api.js'
 import Avatar from '../components/Avatar.jsx'
 import { BellIcon, MailIcon } from '../components/Icons.jsx'
+import { PushSetting } from '../components/PushPrompt.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { timeAgo } from '../format.js'
 
@@ -24,6 +25,7 @@ export default function NotificationsPage() {
   return (
     <div className="page">
       <TopBar title="알림" to="/" />
+      <PushSetting />
       <Link to="/messages" className="row gap-10 msg-link">
         <MailIcon width={20} height={20} /><span className="grow text-15">받은 메시지</span>
         {unread?.messages > 0 && <span className="count-badge">{unread.messages}</span>}

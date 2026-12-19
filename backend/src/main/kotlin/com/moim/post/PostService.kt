@@ -145,7 +145,8 @@ class PostService(
         val author = access.user(userId)
         val mentioned = saveMentions(post, listOfNotNull(title, body).joinToString(" "))
         if (mentioned.isNotEmpty()) {
-            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${author.name}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}")
+            // 공지에서 태그된 사람도 휴대폰 알림은 받는다.
+            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${author.name}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}", sendPush = isNotice && req.notifyAll)
         }
         if (isNotice && req.notifyAll) {
             val others = access.activeMembers(groupId).map { it.userId } - mentioned.toSet()
@@ -159,6 +160,7 @@ class PostService(
         val post = find(postId)
         val me = access.member(post.groupId, userId)
         if (!canEdit(post, me)) throw ForbiddenException()
+        val before = noticeSnapshot(post)
         req.title?.let { post.title = it.trim().takeIf(String::isNotEmpty) ?: throw BadRequestException("제목을 적어 주세요.") }
         req.body?.let { post.body = it.trim().take(4000) }
         if (post.type == PostType.NOTICE) {
@@ -174,9 +176,18 @@ class PostService(
                 places.flush()
                 savePlaces(post.id, cleanPlaces(it))
             }
+            // 내용·일정·장소가 실제로 바뀌었을 때만 멤버에게 알린다(고정만 바꾼 경우 등은 조용히).
+            if (req.notifyAll && noticeSnapshot(post) != before) {
+                val others = access.activeMembers(post.groupId).map { it.userId }
+                notify.notify(others, NotificationType.NOTICE, post.groupId, post.id, userId, "공지가 수정됐어요: ${post.title}")
+            }
         }
         return toDto(post, access.group(post.groupId), me, roleMap(post.groupId))
     }
+
+    private fun noticeSnapshot(post: Post): List<Any?>? =
+        if (post.type != PostType.NOTICE) null
+        else listOf(post.title, post.body, post.eventAt, places.findAllByPostIdOrderByOrd(post.id).map { listOf(it.label, it.name, it.address, it.time, it.memo) })
 
     @Transactional
     fun delete(postId: Long, userId: Long) {

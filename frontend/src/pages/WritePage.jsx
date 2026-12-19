@@ -111,7 +111,7 @@ export default function WritePage() {
       const cleanPlaces = places.filter((p) => p.name?.trim()).map((p, i) => ({ ...p, label: places.length > 1 || p.label ? (p.label || placeLabel(i)) : null }))
       if (editId) {
         await api.updatePost(editId, {
-          title, body, eventAt, clearEvent: !eventAt, places: cleanPlaces, attendanceEnabled: attendance, pinned,
+          title, body, eventAt, clearEvent: !eventAt, places: cleanPlaces, attendanceEnabled: attendance, pinned, notifyAll,
         })
         navigate(`/g/${gid}/notice/${editId}`, { replace: true })
         return
@@ -302,7 +302,7 @@ export default function WritePage() {
                 </label>
               )}
               <label className="toggle-row"><span className="text-15">맨 위에 고정</span><input type="checkbox" className="switch" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /></label>
-              {!editId && <label className="toggle-row"><span className="text-15">멤버 모두에게 알림</span><input type="checkbox" className="switch" checked={notifyAll} onChange={(e) => setNotifyAll(e.target.checked)} /></label>}
+              <label className="toggle-row"><span className="text-15">{editId ? '바뀐 내용 멤버 모두에게 알림' : '멤버 모두에게 알림'}</span><input type="checkbox" className="switch" checked={notifyAll} onChange={(e) => setNotifyAll(e.target.checked)} /></label>
               {!editId && <label className="toggle-row"><span className="text-15">투표 같이 올리기</span><input type="checkbox" className="switch" checked={withPoll} onChange={(e) => setWithPoll(e.target.checked)} /></label>}
             </div>
             {withPoll && !editId && pollFields}

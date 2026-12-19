@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import { shortDate } from '../format.js'
+import { CheckIcon } from './Icons.jsx'
 import { useToast } from './Toast.jsx'
 
 export default function Poll({ post, onChange }) {
@@ -32,7 +33,7 @@ export default function Poll({ post, onChange }) {
           <button key={o.id} className={`poll-option ${mine ? 'mine' : ''}`} onClick={() => choose(o.id)}
             disabled={poll.closed} aria-pressed={mine}>
             <span className="poll-bar" style={{ width: `${pct}%` }} />
-            <span className="poll-text">{o.text}{mine && ' (내 선택)'}</span>
+            <span className="poll-text">{mine && <CheckIcon width={16} height={16} />}{o.text}{mine && <span className="sr-only"> (내 선택)</span>}</span>
             <span className="poll-count">{o.votes}명</span>
           </button>
         )

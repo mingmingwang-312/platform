@@ -35,3 +35,5 @@ export const SettingsIcon = (p) => (
 export const LeaveIcon = (p) => <svg {...base(p)}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11" /></svg>
 export const TrashIcon = (p) => <svg {...base(p)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 export const CopyIcon = (p) => <svg {...base(p)}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></svg>
+export const HomeIcon = (p) => <svg {...base(p)}><path d="M4 11l8-6.5 8 6.5V20h-5.5v-5.5h-5V20H4z" /></svg>
+export const PencilIcon = (p) => <svg {...base(p)}><path d="M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3" /></svg>

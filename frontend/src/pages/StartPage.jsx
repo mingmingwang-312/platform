@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { APP_NAME } from '../config.js'
+import { LogoWordmark } from '../components/Logo.jsx'
 
 export function KakaoButton({ children = '카카오로 시작하기', returnTo }) {
   const { startKakao } = useAuth()
@@ -49,10 +50,7 @@ export default function StartPage() {
   return (
     <div className="page start">
       <div className="start-hero">
-        <span className="start-logo" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 32 32"><circle cx="11" cy="12" r="3.5" fill="white" /><circle cx="21" cy="12" r="3.5" fill="white" /><path d="M5 25c1-4 3.5-6 6-6s5 2 6 6M15 25c1-4 3.5-6 6-6s5 2 6 6" stroke="white" strokeWidth="2" fill="none" /></svg>
-        </span>
-        <h1>{APP_NAME}</h1>
+        <h1 className="start-title"><LogoWordmark height={60} title={APP_NAME} /></h1>
         <p className="muted">단톡방에서 나온 작은 모임,<br />참석 체크와 공지를 한곳에서.</p>
       </div>
       <div className="col gap-12 start-form">

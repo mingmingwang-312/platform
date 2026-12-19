@@ -36,7 +36,7 @@ export function GroupCard({ g }) {
       <div className="row between">
         {g.next?.attendanceEnabled ? (
           <span className="row gap-8">
-            <AvatarStack users={[{ color: '#85CED1' }, { color: '#C7C4C1' }, { color: '#E3CBBF' }].slice(0, Math.min(3, g.next.going))} />
+            <AvatarStack users={[{ color: '#D3EFF0' }, { color: '#C7C4C1' }, { color: '#E3CBBF' }].slice(0, Math.min(3, g.next.going))} />
             <span className="text-14 medium">참석 {g.next.going}{g.capacity ? ` / ${g.capacity}` : ''}명</span>
           </span>
         ) : (

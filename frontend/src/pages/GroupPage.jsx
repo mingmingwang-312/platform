@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import Drawer from '../components/Drawer.jsx'
-import { ChevronIcon, CopyIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PlusIcon, SettingsIcon, TrashIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
+import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
 import PostCard from '../components/PostCard.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
@@ -20,32 +20,50 @@ export function noticeLine(n) {
   return [shortEvent(n.eventAt), n.placeName, n.going != null ? `참석 ${n.going}명` : null].filter(Boolean).join(' · ')
 }
 
-/** 상단 공지 줄. 공지가 여러 개면 차례대로 위로 넘어간다. */
+const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** 상단 공지 띠. 공지가 여러 개면 오른쪽에서 왼쪽으로 밀려나며 다음 공지가 나온다. */
 function NoticeTicker({ gid, notices }) {
-  const [index, setIndex] = useState(0)
+  const [step, setStep] = useState(0)
+  const [animate, setAnimate] = useState(true)
   const [paused, setPaused] = useState(false)
   const count = notices.length
-  useEffect(() => { setIndex(0) }, [count])
+  const loop = count > 1 && !reducedMotion()
+  useEffect(() => { setStep(0) }, [count])
   useEffect(() => {
     if (count < 2 || paused) return
-    const t = setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_MS)
+    const t = setInterval(() => setStep((i) => (loop ? i + 1 : (i + 1) % count)), SLIDE_MS)
     return () => clearInterval(t)
-  }, [count, paused])
-  const current = notices[Math.min(index, count - 1)]
+  }, [count, paused, loop])
+  // 맨 끝(첫 공지 복사본)에 닿으면 애니메이션 없이 처음으로 되돌린다.
+  const onEnd = () => {
+    if (loop && step >= count) {
+      setAnimate(false)
+      setStep(0)
+    }
+  }
+  useEffect(() => {
+    if (animate) return
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setAnimate(true)))
+    return () => cancelAnimationFrame(id)
+  }, [animate])
+  const index = step % count
+  const current = notices[index]
+  const slides = loop ? [...notices, notices[0]] : notices
   return (
     <Link to={`/g/${gid}/notice/${current.id}`} className="notice-bar" aria-label={`공지 열기: ${current.title}`}
       onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <MegaphoneIcon width={18} height={18} className="notice-ink" />
-      <span className="notice-tag">공지</span>
-      <span className="notice-window grow">
-        <span className="notice-track" style={{ transform: `translateY(-${index * 20}px)` }}>
-          {notices.map((n, i) => (
-            <span key={n.id} className="notice-slide ellipsis text-14 medium" aria-hidden={i !== index}>{noticeLine(n)}</span>
+      <span className="notice-tag"><MegaphoneIcon width={16} height={16} />공지</span>
+      <span className="notice-window">
+        <span className={`notice-track ${animate ? '' : 'no-anim'}`} style={{ transform: `translateX(-${step * 100}%)` }} onTransitionEnd={onEnd}>
+          {slides.map((n, i) => (
+            <span key={`${n.id}-${i}`} className="notice-slide" aria-hidden={i !== step}>
+              <span className="ellipsis text-14 medium">{noticeLine(n)}</span>
+            </span>
           ))}
         </span>
       </span>
-      {count > 1 && <span className="notice-ink text-12 tabular">{index + 1}/{count}</span>}
-      <ChevronIcon width={16} height={16} className="notice-ink" />
+      {count > 1 && <span className="notice-count tabular">{index + 1}/{count}</span>}
     </Link>
   )
 }
@@ -62,6 +80,8 @@ export default function GroupPage() {
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
   const [error, setError] = useState('')
+  const [unread, setUnread] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
   const inviteOpen = params.get('invite') === '1'
 
   const load = useCallback(() => {
@@ -74,7 +94,15 @@ export default function GroupPage() {
     setError('')
     load()
     api.readGroup(gid).catch(() => {})
+    api.unread().then((u) => setUnread((u.notifications ?? 0) + (u.messages ?? 0))).catch(() => {})
   }, [gid, load])
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     setPosts(null)
@@ -112,42 +140,50 @@ export default function GroupPage() {
   const owner = group.myRole === 'OWNER'
   const notices = group.notices ?? []
   const first = notices[0]
+  const pickFilter = (key) => {
+    setFilter(key)
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }
 
   return (
-    <div className="page">
-      <header className="appbar tight sticky">
-        <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
-        <h1 className="grow text-17 strong ellipsis">{group.name}</h1>
-        <Link to={`/g/${gid}/members`} className="icon-btn rel" aria-label="멤버 보기">
-          <UsersIcon />
-          {group.pendingCount > 0 && <span className="dot" />}
-        </Link>
-        <button className="icon-btn" aria-label="모임 메뉴" onClick={() => setMenu(true)}><MoreIcon /></button>
-      </header>
+    <div className="page group">
+      <div className={`group-top ${scrolled ? 'scrolled' : ''}`}>
+        <header className="group-head">
+          <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
+          <div className="group-title">
+            <h1 className="ellipsis">{group.name}</h1>
+            <span>멤버 {group.memberCount}명</span>
+          </div>
+          <Link to="/notifications" className="icon-btn rel" aria-label={unread > 0 ? `알림 ${unread}개` : '알림'}>
+            <BellIcon />
+            {unread > 0 && <span className="dot" />}
+          </Link>
+        </header>
 
-      {group.ended && <div className="ended-bar">끝난 모임이에요. 기록은 계속 볼 수 있어요.</div>}
+        {group.ended && <div className="ended-bar">끝난 모임이에요. 기록은 계속 볼 수 있어요.</div>}
 
-      {first ? (
-        <NoticeTicker gid={gid} notices={notices} />
-      ) : manager && !group.ended ? (
-        <Link to={`/g/${gid}/write?type=NOTICE`} className="notice-bar empty">
-          <MegaphoneIcon width={18} height={18} className="notice-ink" />
-          <span className="grow text-14">다음 일정을 공지로 올려 보세요</span>
-          <ChevronIcon width={16} height={16} className="notice-ink" />
-        </Link>
-      ) : (
-        <Link to={`/g/${gid}/notice`} className="notice-bar empty">
-          <MegaphoneIcon width={18} height={18} className="notice-ink" />
-          <span className="grow text-14">아직 공지가 없어요</span>
-        </Link>
-      )}
+        {first ? (
+          <NoticeTicker gid={gid} notices={notices} />
+        ) : manager && !group.ended ? (
+          <Link to={`/g/${gid}/write?type=NOTICE`} className="notice-bar empty">
+            <span className="notice-tag"><MegaphoneIcon width={16} height={16} />공지</span>
+            <span className="grow text-14">다음 일정을 공지로 올려 보세요</span>
+            <ChevronIcon width={16} height={16} className="notice-ink" />
+          </Link>
+        ) : (
+          <Link to={`/g/${gid}/notice`} className="notice-bar empty">
+            <span className="notice-tag"><MegaphoneIcon width={16} height={16} />공지</span>
+            <span className="grow text-14">아직 공지가 없어요</span>
+          </Link>
+        )}
 
-      <div className="chips" role="tablist" aria-label="글 보기">
-        {FILTERS.map((f) => (
-          <button key={f.key} role="tab" aria-selected={filter === f.key} className={`chip ${filter === f.key ? 'on' : ''}`} onClick={() => setFilter(f.key)}>
-            {f.label}
-          </button>
-        ))}
+        <div className="tabs" role="tablist" aria-label="글 보기">
+          {FILTERS.map((f) => (
+            <button key={f.key} role="tab" aria-selected={filter === f.key} className={`tab ${filter === f.key ? 'on' : ''}`} onClick={() => pickFilter(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <main className="feed">
@@ -156,12 +192,22 @@ export default function GroupPage() {
             {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
           </div>
         )}
-        {posts?.map((p) => <PostCard key={p.id} post={p} onChange={updatePost} />)}
+        {posts?.map((p, i) => <PostCard key={p.id} post={p} index={i} onChange={updatePost} />)}
       </main>
 
-      {!group.ended && (
-        <Link to={`/g/${gid}/write`} className="fab" aria-label="글쓰기"><PlusIcon width={24} height={24} /></Link>
-      )}
+      <nav className="bottom-nav" aria-label="모임 메뉴">
+        <button className="nav-btn on" aria-label="피드 맨 위로" aria-current="page" onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })}>
+          <HomeIcon />
+        </button>
+        <Link to={`/g/${gid}/members`} className="nav-btn" aria-label={group.pendingCount > 0 ? `멤버 보기, 승인 대기 ${group.pendingCount}명` : '멤버 보기'}>
+          <UsersIcon />
+          {group.pendingCount > 0 && <span className="dot" />}
+        </Link>
+        <button className="nav-btn" aria-label="모임 메뉴" onClick={() => setMenu(true)}><MoreIcon /></button>
+        {!group.ended && (
+          <Link to={`/g/${gid}/write`} className="nav-btn nav-write" aria-label="글쓰기"><PencilIcon /></Link>
+        )}
+      </nav>
 
       <Drawer open={drawer} onClose={() => setDrawer(false)} currentId={gid} />
 

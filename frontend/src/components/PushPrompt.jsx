@@ -28,10 +28,10 @@ export function PushBanner() {
       <span className="push-banner-icon"><BellIcon width={20} height={20} /></span>
       <div className="col grow gap-4 min0">
         <span className="text-15 medium">
-          {state === 'ios-install' ? '홈 화면에 추가하면 공지 알림을 받을 수 있어요' : state === 'denied' ? '알림이 꺼져 있어요' : '새 공지를 휴대폰 알림으로 받아 보세요'}
+          {state === 'ios-install' ? '홈 화면에 추가하면 공지 알림을 받을 수 있어요' : state === 'denied' ? '알림이 꺼져 있어요' : '공지와 태그를 휴대폰 알림으로 받아 보세요'}
         </span>
         <span className="text-13 muted lh">
-          {state === 'ios-install' ? IOS_STEPS : state === 'denied' ? DENIED : '앱을 닫아 둬도 공지가 올라오거나 바뀌면 바로 알려 드려요.'}
+          {state === 'ios-install' ? IOS_STEPS : state === 'denied' ? DENIED : '앱을 닫아 둬도 공지가 올라오거나 바뀌고, 누가 나를 태그하면 바로 알려 드려요.'}
         </span>
         {state === 'off' && <button className="btn primary mini push-banner-btn" disabled={busy} onClick={enable}>알림 켜기</button>}
       </div>
@@ -54,7 +54,7 @@ export function PushSetting() {
       <label className="toggle-row">
         <span className="col">
           <span className="text-15">휴대폰 알림</span>
-          <span className="text-12 muted">공지가 올라오거나 바뀌면 알려 드려요</span>
+          <span className="text-12 muted">공지, 나를 태그한 글·댓글, 내 댓글의 답글</span>
         </span>
         <input
           type="checkbox"

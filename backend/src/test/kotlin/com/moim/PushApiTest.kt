@@ -70,4 +70,16 @@ class PushApiTest {
         post("/api/push/unsubscribe", member, """{"endpoint":"https://push.invalid/sub/1"}""").andExpect { status { isNoContent() } }
         assertEquals(0, subscriptions.findAll().count { it.endpoint == "https://push.invalid/sub/1" })
     }
+
+    @Test
+    fun handoffCarriesLogin() {
+        val token = guest("이어받기")
+        mockMvc.post("/api/auth/handoff").andExpect { status { isUnauthorized() } }
+        val code = body(post("/api/auth/handoff", token).andExpect { status { isOk() } })["code"].asString()
+        val res = body(mockMvc.post("/api/auth/handoff/$code").andExpect { status { isOk() } })
+        assertEquals("이어받기", res["user"]["name"].asString())
+        val me = body(mockMvc.get("/api/me") { header("Authorization", "Bearer ${res["token"].asString()}") })
+        assertEquals("이어받기", me["name"].asString())
+        mockMvc.post("/api/auth/handoff/nope").andExpect { status { isNotFound() } }
+    }
 }

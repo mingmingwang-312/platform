@@ -384,3 +384,4 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); ma
 .recovery-card .btn.mini { flex: 1; }
 .recovery-rotate { align-self: flex-start; min-height: 32px; padding: 0; }
 .recover-switch { padding-top: 48px; }
+.feed > .push-banner { margin: 8px 12px; border: 1px solid var(--line-soft); }

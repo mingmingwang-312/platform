@@ -23,25 +23,27 @@ export default function ProfilePage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const gid = Number(params.get('g')) || null // 모임 안에서 들어왔으면 그 모임의 닉네임도 바꾼다
+  const gid = Number(params.get('g')) || null // 모임 안에서 들어왔으면 그 모임의 닉네임·소개도 바꾼다
   const [group, setGroup] = useState(null)
   const [name, setName] = useState(user.name)
   const [bio, setBio] = useState(user.bio ?? '')
   const [nickname, setNickname] = useState('')
+  const [groupBio, setGroupBio] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (!gid) return
-    let stopped = false // 늦게 온 응답이 적던 닉네임을 덮어쓰지 않게 한다
+    let stopped = false // 늦게 온 응답이 적던 내용을 덮어쓰지 않게 한다
     api.group(gid).then((g) => {
       if (stopped) return
       setGroup(g)
       setNickname(g.myNickname ?? '')
+      setGroupBio(g.myBio ?? '')
     }).catch(() => {})
     return () => { stopped = true }
   }, [gid])
 
-  const nicknameChanged = !!group && nickname.trim() !== (group.myNickname ?? '')
+  const groupChanged = !!group && (nickname.trim() !== (group.myNickname ?? '') || groupBio.trim() !== (group.myBio ?? ''))
   const meChanged = name.trim() !== user.name || bio.trim() !== (user.bio ?? '')
 
   const save = async (e) => {
@@ -49,7 +51,7 @@ export default function ProfilePage() {
     setBusy(true)
     try {
       if (meChanged) setUser(await api.updateMe({ name, bio }))
-      if (nicknameChanged) await api.setGroupNickname(gid, nickname)
+      if (groupChanged) await api.setGroupProfile(gid, { nickname, bio: groupBio })
       navigate(group ? `/g/${gid}` : '/', { replace: true })
       toast('프로필을 저장했어요.')
     } catch (err) {
@@ -59,6 +61,7 @@ export default function ProfilePage() {
     }
   }
 
+  const shownBio = (group && groupBio.trim()) || bio.trim()
   const shown = { ...user, name: (group && nickname.trim()) || name.trim() || user.name }
 
   return (
@@ -69,19 +72,25 @@ export default function ProfilePage() {
           <Avatar user={shown} size={56} />
           <div className="col gap-2 min0">
             <span className="strong text-17 ellipsis">{shown.name}</span>
-            <span className="text-13 muted">{bio.trim() || (user.guest ? '게스트' : '카카오 프로필 연결됨')}</span>
+            <span className="text-13 muted">{shownBio || (user.guest ? '게스트' : '카카오 프로필 연결됨')}</span>
           </div>
         </div>
         <form className="col gap-20" onSubmit={save}>
           {group && (
-            <Field label="이 모임에서 쓸 닉네임" value={nickname} onChange={setNickname} max={20} placeholder={name}
-              hint={`'${group.name}'에서만 이 이름으로 보여요. 비워 두면 기본 닉네임이 보여요.`} />
+            <section className="col gap-16">
+              <h2 className="h2">'{group.name}'에서만 쓰는 프로필</h2>
+              <Field label="이 모임 닉네임" value={nickname} onChange={setNickname} max={20} placeholder={name} hint="비워 두면 기본 닉네임이 보여요." />
+              <Field label="이 모임 한 줄 소개" value={groupBio} onChange={setGroupBio} max={30} placeholder={bio || '예) 주말마다 볼링 치러 가요'} hint="비워 두면 기본 소개가 보여요." />
+            </section>
           )}
-          <Field label={group ? '기본 닉네임' : '닉네임'} value={name} onChange={setName} max={20}
-            hint={group ? '닉네임을 따로 정하지 않은 모임에서 보여요.' : '모임마다 다른 닉네임을 쓰려면 모임 메뉴(⋮)에서 정할 수 있어요.'} />
-          <Field label="한 줄 소개" value={bio} onChange={setBio} max={30} placeholder="예) 주말마다 볼링 치러 가요"
-            hint="내 프로필 아이콘을 누른 사람에게 보여요. 비워 둬도 괜찮아요." />
-          <button className="btn primary" disabled={busy || !name.trim() || !(meChanged || nicknameChanged)}>저장</button>
+          <section className="col gap-16">
+            {group && <h2 className="h2 profile-base">기본 프로필</h2>}
+            <Field label={group ? '기본 닉네임' : '닉네임'} value={name} onChange={setName} max={20}
+              hint={group ? '따로 정하지 않은 모임에서 보여요.' : '모임마다 다르게 쓰려면 모임 메뉴(⋮)에서 정할 수 있어요.'} />
+            <Field label={group ? '기본 한 줄 소개' : '한 줄 소개'} value={bio} onChange={setBio} max={30} placeholder="예) 주말마다 볼링 치러 가요"
+              hint="내 프로필 아이콘을 누른 사람에게 보여요. 비워 둬도 괜찮아요." />
+          </section>
+          <button className="btn primary" disabled={busy || !name.trim() || !(meChanged || groupChanged)}>저장</button>
         </form>
         {user.guest && <RecoveryCard />}
         {user.guest && config.kakaoLogin && (

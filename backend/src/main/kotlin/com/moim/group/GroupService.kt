@@ -50,6 +50,8 @@ data class GroupDto(
     val myStatus: MemberStatus?,
     /** 이 모임에서만 쓰는 내 닉네임. 정하지 않았으면 null. */
     val myNickname: String?,
+    /** 이 모임에서만 쓰는 내 한 줄 소개. 정하지 않았으면 null. */
+    val myBio: String?,
     val ended: Boolean,
     val endedAt: LocalDateTime?,
     val memberCount: Long,
@@ -71,7 +73,7 @@ data class MemberDto(val user: UserDto, val role: Role, val status: MemberStatus
 data class MembersDto(val members: List<MemberDto>, val pending: List<MemberDto>)
 data class JoinResult(val groupId: Long, val status: MemberStatus, val attending: Boolean)
 data class RoleRequest(val role: Role)
-data class NicknameRequest(val nickname: String? = null)
+data class GroupProfileRequest(val nickname: String? = null, val bio: String? = null)
 
 @Service
 class GroupService(
@@ -223,11 +225,12 @@ class GroupService(
         return toDto(g, m, detail = true)
     }
 
-    /** 이 모임에서만 쓰는 닉네임을 정한다. 비우면 다시 기본 닉네임을 쓴다. */
+    /** 이 모임에서만 쓰는 닉네임과 한 줄 소개를 정한다. 비운 것은 다시 기본 프로필을 쓴다. */
     @Transactional
-    fun setNickname(groupId: Long, userId: Long, nickname: String?): GroupDto {
+    fun setProfile(groupId: Long, userId: Long, req: GroupProfileRequest): GroupDto {
         val m = access.member(groupId, userId)
-        m.nickname = nickname?.takeIf { it.isNotBlank() }?.let(AuthService::cleanName)
+        m.nickname = req.nickname?.takeIf { it.isNotBlank() }?.let(AuthService::cleanName)
+        m.bio = req.bio?.let(AuthService::cleanBio)
         return toDto(access.group(groupId), m, detail = true)
     }
 
@@ -238,7 +241,7 @@ class GroupService(
         val me = access.member(groupId, userId)
         val all = memberships.findAllByGroupId(groupId)
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId), m.nickname), m.role, m.status, m.joinedAt)
+        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId), m), m.role, m.status, m.joinedAt)
         val active = all.filter { it.status == MemberStatus.ACTIVE }
             .sortedWith(compareBy<Membership> { it.role.ordinal }.thenBy { it.joinedAt })
             .map(::dto)
@@ -314,10 +317,11 @@ class GroupService(
             id = g.id,
             name = g.name,
             intro = g.intro,
-            owner = currentOwnerId(g).let { UserDto.of(access.user(it), memberships.findByGroupIdAndUserId(g.id, it)?.nickname) },
+            owner = currentOwnerId(g).let { UserDto.of(access.user(it), memberships.findByGroupIdAndUserId(g.id, it)) },
             myRole = if (active) m.role else null,
             myStatus = m?.status,
             myNickname = m?.nickname,
+            myBio = m?.bio,
             ended = g.ended,
             endedAt = g.endedAt?.atZone(KST)?.toLocalDateTime() ?: g.autoEndAt?.takeIf { g.ended },
             memberCount = memberships.countByGroupIdAndStatus(g.id, MemberStatus.ACTIVE),

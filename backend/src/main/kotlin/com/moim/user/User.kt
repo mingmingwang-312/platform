@@ -1,5 +1,6 @@
 package com.moim.user
 
+import com.moim.group.Membership
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -59,8 +60,8 @@ data class UserDto(
     val bio: String?,
 ) {
     companion object {
-        /** [nickname]은 그 모임에서만 쓰는 닉네임. 없으면 기본 닉네임을 쓴다. */
-        fun of(u: User, nickname: String? = null) =
-            UserDto(u.id, nickname ?: u.name, u.color, u.profileImageUrl, u.guest, u.bio)
+        /** [member]를 주면 그 모임에서만 쓰는 닉네임·소개를 쓴다. 따로 정하지 않은 것은 기본 프로필대로. */
+        fun of(u: User, member: Membership? = null) =
+            UserDto(u.id, member?.nickname ?: u.name, u.color, u.profileImageUrl, u.guest, member?.bio ?: u.bio)
     }
 }

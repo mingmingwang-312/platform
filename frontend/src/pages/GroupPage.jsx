@@ -225,7 +225,7 @@ export default function GroupPage() {
         {!group.ended && <SheetAction icon={<LinkIcon />} onClick={() => { setMenu(false); setParams({ invite: '1' }) }}>초대 링크</SheetAction>}
         <SheetAction icon={<MegaphoneIcon />} onClick={() => navigate(`/g/${gid}/notice`)}>공지 모아 보기</SheetAction>
         <SheetAction icon={<CalendarIcon />} onClick={() => navigate(`/g/${gid}/notices/past`)}>지난 일정</SheetAction>
-        <SheetAction icon={<UserIcon />} onClick={() => navigate(`/me?g=${gid}`)}>이 모임에서 쓸 닉네임</SheetAction>
+        <SheetAction icon={<UserIcon />} onClick={() => navigate(`/me?g=${gid}`)}>이 모임에서 쓸 프로필</SheetAction>
         {manager && !group.ended && <SheetAction icon={<PlusIcon />} onClick={() => navigate(`/g/${gid}/write?type=NOTICE`)}>공지 쓰기</SheetAction>}
         {owner && <SheetAction icon={<SettingsIcon />} onClick={() => navigate(`/g/${gid}/settings`)}>모임 설정</SheetAction>}
         {owner && !group.ended && (

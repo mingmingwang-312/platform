@@ -404,3 +404,4 @@ fieldset { min-width: 0; }
 @keyframes peek-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
 .field-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.profile-base { padding-top: 20px; border-top: 1px solid rgb(43 36 32 / 0.12); }

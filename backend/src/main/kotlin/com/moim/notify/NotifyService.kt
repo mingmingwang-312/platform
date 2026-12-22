@@ -93,7 +93,7 @@ class NotifyService(
         return list.map {
             NotificationDto(
                 it.id, it.type, it.groupId, groupMap[it.groupId]?.name, it.postId,
-                it.actorId?.let { a -> userMap[a]?.let { u -> UserDto.of(u, members[it.groupId]?.get(a)?.nickname) } }, it.text, it.read, it.createdAt,
+                it.actorId?.let { a -> userMap[a]?.let { u -> UserDto.of(u, members[it.groupId]?.get(a)) } }, it.text, it.read, it.createdAt,
             )
         }
     }
@@ -115,6 +115,6 @@ class NotifyService(
 
     private fun toDto(m: DirectMessage) = MessageDto(
         m.id, m.groupId, groups.findById(m.groupId).orElse(null)?.name,
-        UserDto.of(access.user(m.senderId), access.membershipMap(m.groupId)[m.senderId]?.nickname), m.body, m.askProfile, m.read, m.createdAt,
+        UserDto.of(access.user(m.senderId), access.membershipMap(m.groupId)[m.senderId]), m.body, m.askProfile, m.read, m.createdAt,
     )
 }

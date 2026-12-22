@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { roleLabel, timeAgo } from '../format.js'
-import Avatar from './Avatar.jsx'
 import { CloseIcon } from './Icons.jsx'
+import { ProfileAvatar } from './ProfilePeek.jsx'
 import RichText from './RichText.jsx'
 import { useToast } from './Toast.jsx'
 
 const countAll = (list) => list.reduce((n, c) => n + 1 + (c.replies?.length ?? 0), 0)
 
-function CommentItem({ c, reply, canWrite, onReply, onRemove, children }) {
+function CommentItem({ c, groupId, reply, canWrite, onReply, onRemove, children }) {
   return (
     <div className={`comment ${reply ? 'reply' : ''}`}>
-      <Avatar user={c.author.user} size={reply ? 26 : 32} />
+      <ProfileAvatar user={c.author.user} role={c.author.role} groupId={groupId} size={reply ? 26 : 32} />
       <div className="col grow gap-2">
         <span className="text-13">
           <span className="strong">{c.author.user.name}</span>
@@ -30,7 +30,7 @@ function CommentItem({ c, reply, canWrite, onReply, onRemove, children }) {
   )
 }
 
-export default function Comments({ postId, canWrite = true, onCount }) {
+export default function Comments({ postId, group, groupId, canWrite = true, onCount }) {
   const { user } = useAuth()
   const toast = useToast()
   const inputRef = useRef()
@@ -86,11 +86,11 @@ export default function Comments({ postId, canWrite = true, onCount }) {
       <h2 className="h2 pad-x">댓글 {list ? countAll(list) : ''}</h2>
       {list?.length === 0 && <p className="pad-x text-14 muted">첫 댓글을 남겨 보세요.</p>}
       {list?.map((c) => (
-        <CommentItem key={c.id} c={c} canWrite={canWrite} onReply={startReply} onRemove={remove}>
+        <CommentItem key={c.id} c={c} groupId={groupId} canWrite={canWrite} onReply={startReply} onRemove={remove}>
           {c.replies?.length > 0 && (
             <div className="comment-replies">
               {c.replies.map((r) => (
-                <CommentItem key={r.id} c={r} reply canWrite={canWrite} onReply={startReply} onRemove={remove} />
+                <CommentItem key={r.id} c={r} groupId={groupId} reply canWrite={canWrite} onReply={startReply} onRemove={remove} />
               ))}
             </div>
           )}
@@ -105,7 +105,7 @@ export default function Comments({ postId, canWrite = true, onCount }) {
             </div>
           )}
           <form className="comment-form" onSubmit={submit}>
-            <Avatar user={user} size={32} />
+            <ProfileAvatar user={{ ...user, name: group?.myNickname ?? user.name }} role={group?.myRole} groupId={groupId} size={32} />
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={replyTo ? '답글 달기' : '댓글 달기 (@이름으로 태그)'} maxLength={1000} aria-label={replyTo ? '답글' : '댓글'} />
             <button className="text-btn strong green" disabled={!text.trim() || busy}>올리기</button>
           </form>

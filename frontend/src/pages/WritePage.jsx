@@ -200,9 +200,9 @@ export default function WritePage() {
         {type === 'POST' && (
           <>
             <div className="row gap-10">
-              <Avatar user={user} size={40} />
+              <Avatar user={{ ...user, name: group?.myNickname ?? user.name }} size={40} />
               <div className="col">
-                <span className="strong text-15">{user.name}</span>
+                <span className="strong text-15">{group?.myNickname ?? user.name}</span>
                 <span className="text-13 muted">{group?.name}</span>
               </div>
             </div>

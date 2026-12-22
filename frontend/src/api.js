@@ -52,7 +52,7 @@ export const api = {
   handoff: () => request('POST', '/api/auth/handoff'),
   useHandoff: (code) => request('POST', `/api/auth/handoff/${encodeURIComponent(code)}`),
   me: () => request('GET', '/api/me'),
-  updateMe: (name) => request('PATCH', '/api/me', { name }),
+  updateMe: (body) => request('PATCH', '/api/me', body),
   unread: () => request('GET', '/api/me/unread'),
 
   myGroups: () => request('GET', '/api/groups'),
@@ -63,6 +63,7 @@ export const api = {
   endGroup: (id) => request('POST', `/api/groups/${id}/end`),
   reopenGroup: (id) => request('POST', `/api/groups/${id}/reopen`),
   leaveGroup: (id) => request('POST', `/api/groups/${id}/leave`),
+  setGroupNickname: (id, nickname) => request('PUT', `/api/groups/${id}/nickname`, { nickname }),
   readGroup: (id) => request('POST', `/api/groups/${id}/read`),
   rotateInvite: (id) => request('POST', `/api/groups/${id}/invite/rotate`),
 

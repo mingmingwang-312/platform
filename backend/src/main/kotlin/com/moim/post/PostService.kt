@@ -6,6 +6,7 @@ import com.moim.common.ForbiddenException
 import com.moim.common.NotFoundException
 import com.moim.group.Access
 import com.moim.group.Group
+import com.moim.group.MemberStatus
 import com.moim.group.Membership
 import com.moim.notify.NotificationType
 import com.moim.notify.NotifyService
@@ -50,25 +51,25 @@ class PostService(
             "poll" -> list = list.filter { options.findAllByPostIdOrderByOrd(it.id).isNotEmpty() }
             "mention" -> list = list.filter { mentions.existsByPostIdAndUserId(it.id, userId) }
         }
-        val roles = roleMap(groupId)
-        return list.map { toDto(it, group, me, roles) }
+        val members = access.membershipMap(groupId)
+        return list.map { toDto(it, group, me, members) }
     }
 
     @Transactional(readOnly = true)
     fun notices(groupId: Long, userId: Long, archived: Boolean): List<PostDto> {
         val me = access.member(groupId, userId)
         val group = access.group(groupId)
-        val roles = roleMap(groupId)
+        val members = access.membershipMap(groupId)
         val list = posts.findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId, PostType.NOTICE, archived)
         val sorted = if (archived) list else list.sortedWith(compareByDescending<Post> { it.pinned }.thenByDescending { it.isSchedule }.thenByDescending { it.id })
-        return sorted.map { toDto(it, group, me, roles) }
+        return sorted.map { toDto(it, group, me, members) }
     }
 
     @Transactional(readOnly = true)
     fun get(postId: Long, userId: Long): PostDto {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
-        return toDto(post, access.group(post.groupId), me, roleMap(post.groupId))
+        return toDto(post, access.group(post.groupId), me, access.membershipMap(post.groupId))
     }
 
     /** 지금 참석 체크를 받는 일정 공지(가장 최근 것). */
@@ -142,16 +143,16 @@ class PostService(
         // 일정 공지를 올린 사람은 참석으로 체크해 둔다.
         if (post.attendanceEnabled) attendances.save(Attendance(post.id, userId, AttendanceStatus.GOING))
 
-        val author = access.user(userId)
+        val authorName = access.displayName(groupId, userId)
         val mentioned = saveMentions(post, listOfNotNull(title, body).joinToString(" "))
         if (mentioned.isNotEmpty()) {
-            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${author.name}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}")
+            notify.notify(mentioned, NotificationType.MENTION, groupId, post.id, userId, "${authorName}님이 글에서 회원님을 태그했어요: ${preview(title ?: body)}")
         }
         if (isNotice && req.notifyAll) {
             val others = access.activeMembers(groupId).map { it.userId } - mentioned.toSet()
             notify.notify(others, NotificationType.NOTICE, groupId, post.id, userId, "새 공지: ${title}")
         }
-        return toDto(post, group, me, roleMap(groupId))
+        return toDto(post, group, me, access.membershipMap(groupId))
     }
 
     @Transactional
@@ -181,7 +182,7 @@ class PostService(
                 notify.notify(others, NotificationType.NOTICE, post.groupId, post.id, userId, "공지가 수정됐어요: ${post.title}")
             }
         }
-        return toDto(post, access.group(post.groupId), me, roleMap(post.groupId))
+        return toDto(post, access.group(post.groupId), me, access.membershipMap(post.groupId))
     }
 
     private fun noticeSnapshot(post: Post): List<Any?>? =
@@ -227,11 +228,11 @@ class PostService(
     fun comments(postId: Long, userId: Long): List<CommentDto> {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
-        val roles = roleMap(post.groupId)
+        val members = access.membershipMap(post.groupId)
         val all = comments.findAllByPostIdOrderById(postId)
         val byParent = all.filter { it.parentId != null }.groupBy { it.parentId }
         return all.filter { it.parentId == null }.map { c ->
-            toCommentDto(c, me, roles).copy(replies = byParent[c.id].orEmpty().map { toCommentDto(it, me, roles) })
+            toCommentDto(c, me, members).copy(replies = byParent[c.id].orEmpty().map { toCommentDto(it, me, members) })
         }
     }
 
@@ -248,15 +249,15 @@ class PostService(
         }
         val parent = target?.let { t -> t.parentId?.let { comments.findById(it).orElse(null) } ?: t }
         val saved = comments.save(Comment(postId, userId, text, parentId = parent?.id))
-        val author = access.user(userId)
+        val authorName = access.displayName(post.groupId, userId)
         val mentioned = findMentions(post.groupId, userId, text)
         if (mentioned.isNotEmpty()) {
-            notify.notify(mentioned, NotificationType.MENTION, post.groupId, post.id, userId, "${author.name}님이 댓글에서 회원님을 태그했어요: ${preview(text)}")
+            notify.notify(mentioned, NotificationType.MENTION, post.groupId, post.id, userId, "${authorName}님이 댓글에서 회원님을 태그했어요: ${preview(text)}")
         }
         if (target != null && target.authorId != userId && target.authorId !in mentioned) {
-            notify.notify(listOf(target.authorId), NotificationType.MENTION, post.groupId, post.id, userId, "${author.name}님이 회원님 댓글에 답글을 달았어요: ${preview(text)}")
+            notify.notify(listOf(target.authorId), NotificationType.MENTION, post.groupId, post.id, userId, "${authorName}님이 회원님 댓글에 답글을 달았어요: ${preview(text)}")
         }
-        return toCommentDto(saved, me, roleMap(post.groupId))
+        return toCommentDto(saved, me, access.membershipMap(post.groupId))
     }
 
     @Transactional
@@ -283,7 +284,7 @@ class PostService(
             if (options.findAllByPostIdOrderByOrd(postId).none { it.id == optionId }) throw BadRequestException("없는 선택지예요.")
             if (existing != null) existing.optionId = optionId else votes.save(PollVote(postId, optionId, userId))
         }
-        return toDto(post, group, me, roleMap(post.groupId))
+        return toDto(post, group, me, access.membershipMap(post.groupId))
     }
 
     // ---------- 참석 ----------
@@ -305,7 +306,7 @@ class PostService(
             existing != null -> { existing.status = status; existing.updatedAt = Instant.now() }
             else -> attendances.save(Attendance(postId, userId, status))
         }
-        return toDto(post, group, me, roleMap(post.groupId))
+        return toDto(post, group, me, access.membershipMap(post.groupId))
     }
 
     /** 초대 링크로 들어오면 지금 일정에 참석으로 체크한다(자리가 있을 때). */
@@ -330,10 +331,10 @@ class PostService(
     fun attendanceList(postId: Long, userId: Long): AttendanceListDto {
         val post = find(postId)
         access.member(post.groupId, userId)
-        val roles = roleMap(post.groupId)
+        val members = access.membershipMap(post.groupId)
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(UserDto.of(it), roles[a.userId], a.status) } }
+        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(UserDto.of(it, members[a.userId]?.nickname), members.activeRole(a.userId), a.status) } }
         return AttendanceListDto(
             dtos.filter { it.status == AttendanceStatus.GOING },
             dtos.filter { it.status == AttendanceStatus.NOT_GOING },
@@ -347,7 +348,10 @@ class PostService(
 
     private fun canEdit(post: Post, me: Membership) = post.authorId == me.userId || me.canManage
 
-    private fun roleMap(groupId: Long) = access.activeMembers(groupId).associate { it.userId to it.role }
+    private fun authorDto(userId: Long, members: Map<Long, Membership>) =
+        AuthorDto(UserDto.of(access.user(userId), members[userId]?.nickname), members.activeRole(userId))
+
+    private fun Map<Long, Membership>.activeRole(userId: Long) = this[userId]?.takeIf { it.status == MemberStatus.ACTIVE }?.role
 
     private fun preview(text: String) = text.replace('\n', ' ').let { if (it.length > 40) it.take(40) + "…" else it }
 
@@ -374,7 +378,8 @@ class PostService(
         val members = access.activeMembers(groupId).filter { it.userId != authorId }
         if (text.contains("@모두")) return members.map { it.userId }
         val names = users.findAllById(members.map { it.userId })
-        return names.filter { text.contains("@${it.name}") }.map { it.id }
+        val nicknames = members.associate { it.userId to it.nickname }
+        return names.filter { text.contains("@${nicknames[it.id] ?: it.name}") }.map { it.id }
     }
 
     private fun saveMentions(post: Post, text: String): List<Long> {
@@ -383,12 +388,12 @@ class PostService(
         return ids
     }
 
-    private fun toCommentDto(c: Comment, me: Membership, roles: Map<Long, com.moim.group.Role>) = CommentDto(
-        c.id, AuthorDto(UserDto.of(access.user(c.authorId)), roles[c.authorId]), c.body, c.createdAt,
+    private fun toCommentDto(c: Comment, me: Membership, members: Map<Long, Membership>) = CommentDto(
+        c.id, authorDto(c.authorId, members), c.body, c.createdAt,
         c.authorId == me.userId || me.canManage, c.parentId,
     )
 
-    private fun toDto(p: Post, group: Group, me: Membership, roles: Map<Long, com.moim.group.Role>): PostDto {
+    private fun toDto(p: Post, group: Group, me: Membership, members: Map<Long, Membership>): PostDto {
         val opts = options.findAllByPostIdOrderByOrd(p.id)
         val poll = if (opts.isEmpty()) null else {
             val all = votes.findAllByPostId(p.id)
@@ -411,7 +416,7 @@ class PostService(
             id = p.id,
             groupId = p.groupId,
             type = p.type,
-            author = AuthorDto(UserDto.of(access.user(p.authorId)), roles[p.authorId]),
+            author = authorDto(p.authorId, members),
             title = p.title,
             body = p.body,
             images = images.findAllByPostIdOrderByOrd(p.id).map { it.url },

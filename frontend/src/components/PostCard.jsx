@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api.js'
 import { eventText, roleLabel, timeAgo, shortDate } from '../format.js'
-import Avatar from './Avatar.jsx'
 import { CalendarIcon, CommentIcon, HeartIcon, PinIcon } from './Icons.jsx'
 import ImageCarousel from './ImageCarousel.jsx'
 import Poll from './Poll.jsx'
+import { ProfileAvatar } from './ProfilePeek.jsx'
 import RichText from './RichText.jsx'
 
-export function AuthorLine({ author, sub }) {
+export function AuthorLine({ author, sub, groupId }) {
   return (
     <div className="author-line">
-      <Avatar user={author.user} size={40} />
+      <ProfileAvatar user={author.user} role={author.role} groupId={groupId} size={40} />
       <div className="col grow">
         <span className="strong text-15">
           {author.user.name}
@@ -87,7 +87,7 @@ export default function PostCard({ post, onChange, index = 0 }) {
     <article ref={ref} className={`post-card reveal ${shown ? 'in' : ''} ${notice ? 'notice-card' : ''}`} onClick={open}
       style={index < 4 ? { transitionDelay: `${index * 70}ms` } : undefined}>
       <div className="pad-x row gap-8">
-        <div className="grow min0"><AuthorLine author={post.author} sub={sub} /></div>
+        <div className="grow min0"><AuthorLine author={post.author} sub={sub} groupId={post.groupId} /></div>
         {notice && <span className="notice-tag">공지</span>}
       </div>
       {notice && (

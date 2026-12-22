@@ -25,6 +25,10 @@ class User(
     @Column(unique = true, length = 10)
     var recoveryCode: String? = null,
 
+    /** 프로필 창에 보이는 한 줄 소개. 비어 있으면 null. */
+    @Column(length = 30)
+    var bio: String? = null,
+
     @Column(nullable = false, length = 7)
     var color: String = PALETTE.random(),
 
@@ -52,8 +56,11 @@ data class UserDto(
     val color: String,
     val profileImageUrl: String?,
     val guest: Boolean,
+    val bio: String?,
 ) {
     companion object {
-        fun of(u: User) = UserDto(u.id, u.name, u.color, u.profileImageUrl, u.guest)
+        /** [nickname]은 그 모임에서만 쓰는 닉네임. 없으면 기본 닉네임을 쓴다. */
+        fun of(u: User, nickname: String? = null) =
+            UserDto(u.id, nickname ?: u.name, u.color, u.profileImageUrl, u.guest, u.bio)
     }
 }

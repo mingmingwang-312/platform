@@ -390,3 +390,17 @@ fieldset { min-width: 0; }
 .recovery-rotate { align-self: flex-start; min-height: 32px; padding: 0; }
 .recover-switch { padding-top: 48px; }
 .feed > .push-banner { margin: 8px 12px; border: 1px solid var(--line-soft); }
+
+/* 프로필 작은 창 */
+.avatar-btn { position: relative; flex: none; display: inline-flex; border-radius: 50%; }
+.avatar-btn::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; } /* 누르는 영역을 조금 넓게 */
+.peek-layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.peek { position: relative; width: 100%; max-width: 290px; padding: 32px 24px 24px; border-radius: 24px; background: #fff; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-shadow: 0 20px 48px rgb(43 36 32 / 0.24); animation: peek-in .18s ease-out; }
+.peek-close { position: absolute; top: 6px; right: 6px; }
+.peek-name { max-width: 100%; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.peek-name .role-tag { letter-spacing: 0; }
+.peek-bio { font-size: 15px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.peek-edit { margin-top: 8px; }
+@keyframes peek-in { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
+.field-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

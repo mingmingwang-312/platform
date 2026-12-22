@@ -87,11 +87,13 @@ class NotifyService(
     fun listNotifications(userId: Long): List<NotificationDto> {
         val list = notifications.findTop100ByUserIdOrderByIdDesc(userId)
         val userMap = users.findAllById(list.mapNotNull { it.actorId }.toSet()).associateBy { it.id }
+        // 같은 사람도 모임마다 닉네임이 다를 수 있어서 모임별로 찾는다.
+        val members = list.map { it.groupId }.toSet().associateWith(access::membershipMap)
         val groupMap = groups.findAllById(list.map { it.groupId }.toSet()).associateBy { it.id }
         return list.map {
             NotificationDto(
                 it.id, it.type, it.groupId, groupMap[it.groupId]?.name, it.postId,
-                it.actorId?.let { a -> userMap[a]?.let(UserDto::of) }, it.text, it.read, it.createdAt,
+                it.actorId?.let { a -> userMap[a]?.let { u -> UserDto.of(u, members[it.groupId]?.get(a)?.nickname) } }, it.text, it.read, it.createdAt,
             )
         }
     }
@@ -113,6 +115,6 @@ class NotifyService(
 
     private fun toDto(m: DirectMessage) = MessageDto(
         m.id, m.groupId, groups.findById(m.groupId).orElse(null)?.name,
-        UserDto.of(access.user(m.senderId)), m.body, m.askProfile, m.read, m.createdAt,
+        UserDto.of(access.user(m.senderId), access.membershipMap(m.groupId)[m.senderId]?.nickname), m.body, m.askProfile, m.read, m.createdAt,
     )
 }

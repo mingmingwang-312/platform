@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import Drawer from '../components/Drawer.jsx'
-import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
+import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UserIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
 import PostCard from '../components/PostCard.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
@@ -225,6 +225,7 @@ export default function GroupPage() {
         {!group.ended && <SheetAction icon={<LinkIcon />} onClick={() => { setMenu(false); setParams({ invite: '1' }) }}>초대 링크</SheetAction>}
         <SheetAction icon={<MegaphoneIcon />} onClick={() => navigate(`/g/${gid}/notice`)}>공지 모아 보기</SheetAction>
         <SheetAction icon={<CalendarIcon />} onClick={() => navigate(`/g/${gid}/notices/past`)}>지난 일정</SheetAction>
+        <SheetAction icon={<UserIcon />} onClick={() => navigate(`/me?g=${gid}`)}>이 모임에서 쓸 닉네임</SheetAction>
         {manager && !group.ended && <SheetAction icon={<PlusIcon />} onClick={() => navigate(`/g/${gid}/write?type=NOTICE`)}>공지 쓰기</SheetAction>}
         {owner && <SheetAction icon={<SettingsIcon />} onClick={() => navigate(`/g/${gid}/settings`)}>모임 설정</SheetAction>}
         {owner && !group.ended && (

@@ -75,6 +75,10 @@ class Membership(
     @Column(nullable = false)
     var lastReadAt: Instant = Instant.now(),
 
+    /** 이 모임에서만 쓰는 닉네임. null이면 기본 닉네임(User.name). */
+    @Column(length = 20)
+    var nickname: String? = null,
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 ) {

@@ -45,5 +45,13 @@ class Access(
     fun activeMembers(groupId: Long): List<Membership> =
         memberships.findAllByGroupIdAndStatus(groupId, MemberStatus.ACTIVE)
 
+    /** 모임을 거쳐 간 모든 사람(나간 사람 포함)의 멤버십. 옛 글에도 닉네임을 보여 주려고 쓴다. */
+    fun membershipMap(groupId: Long): Map<Long, Membership> =
+        memberships.findAllByGroupId(groupId).associateBy { it.userId }
+
+    /** 이 모임에서 보이는 이름. */
+    fun displayName(groupId: Long, userId: Long): String =
+        memberships.findByGroupIdAndUserId(groupId, userId)?.nickname ?: user(userId).name
+
     fun managerIds(groupId: Long): List<Long> = activeMembers(groupId).filter { it.canManage }.map { it.userId }
 }

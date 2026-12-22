@@ -52,7 +52,7 @@ export default function PostPage() {
           <NoticeBody post={post} setPost={setPost} group={group} />
         ) : (
           <article className="col gap-10">
-            <div className="pad-x"><AuthorLine author={post.author} sub={`${timeAgo(post.createdAt)}${post.poll ? ' · 투표' : ''}`} /></div>
+            <div className="pad-x"><AuthorLine author={post.author} groupId={post.groupId} sub={`${timeAgo(post.createdAt)}${post.poll ? ' · 투표' : ''}`} /></div>
             {post.title && <h2 className="pad-x post-title">{post.title}</h2>}
             <ImageCarousel urls={post.images} />
             {post.body && <RichText className="pad-x post-body" text={post.body} />}
@@ -68,7 +68,7 @@ export default function PostPage() {
             </div>
           </article>
         )}
-        <Comments postId={post.id} canWrite={!group?.ended} />
+        <Comments postId={post.id} group={group} groupId={post.groupId} canWrite={!group?.ended} />
         {group && <Link to={`/g/${group.id}`} className="pad-x text-14 link">{group.name}(으)로 돌아가기</Link>}
       </main>
       <Sheet open={menu} onClose={() => setMenu(false)} title="글">

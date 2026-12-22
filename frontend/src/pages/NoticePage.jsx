@@ -192,7 +192,7 @@ export default function NoticePage() {
       {post && (
         <main className="col gap-16 notice-main">
           <NoticeBody post={post} setPost={updateLocal} group={group} />
-          <Comments key={post.id} postId={post.id} canWrite={!group?.ended} />
+          <Comments key={post.id} postId={post.id} group={group} groupId={gid} canWrite={!group?.ended} />
           <Link to={`/g/${gid}/notices/past`} className="pad-x text-14 link">지난 일정 보기</Link>
         </main>
       )}

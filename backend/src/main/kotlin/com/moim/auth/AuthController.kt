@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController
 data class GuestRequest(val name: String)
 data class KakaoLoginRequest(val code: String, val redirectUri: String)
 data class AuthResponse(val token: String, val user: UserDto)
-data class UpdateMeRequest(val name: String)
+/** 보내지 않은(null) 값은 그대로 둔다. bio는 빈 글자를 보내면 지운다. */
+data class UpdateMeRequest(val name: String? = null, val bio: String? = null)
 data class RecoverRequest(val code: String)
 data class RecoveryCodeResponse(val code: String)
 data class ConfigResponse(val kakaoLogin: Boolean)
@@ -98,7 +99,8 @@ class AuthController(
     @Transactional
     fun updateMe(@LoginUser userId: Long, @RequestBody req: UpdateMeRequest): UserDto {
         val user = users.findById(userId).orElseThrow { NotFoundException("사용자를 찾을 수 없어요.") }
-        user.name = AuthService.cleanName(req.name)
+        req.name?.let { user.name = AuthService.cleanName(it) }
+        req.bio?.let { user.bio = AuthService.cleanBio(it) }
         return UserDto.of(user)
     }
 }

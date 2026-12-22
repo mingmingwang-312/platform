@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import Avatar from '../components/Avatar.jsx'
 import { MoreIcon } from '../components/Icons.jsx'
+import { ProfileAvatar } from '../components/ProfilePeek.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { roleLabel, timeAgo } from '../format.js'
 
 const TEMPLATES = {
-  who: '안녕하세요! 모임 운영진이에요. 누구신지 확인하려고 해요. 단톡방에서 쓰는 이름으로 프로필을 바꿔 주실 수 있을까요?',
-  rename: '안녕하세요! 모임에서 서로 알아볼 수 있게 프로필 이름을 단톡방 이름으로 바꿔 주세요.',
+  who: '안녕하세요! 모임 운영진이에요. 누구신지 확인하려고 해요. 단톡방에서 쓰는 이름으로 닉네임을 바꿔 주실 수 있을까요?',
+  rename: '안녕하세요! 모임에서 서로 알아볼 수 있게 닉네임을 단톡방 이름으로 바꿔 주세요.',
 }
 
 export default function MembersPage() {
@@ -77,7 +77,7 @@ export default function MembersPage() {
               <div className="list-card">
                 {data.pending.map((m) => (
                   <div key={m.user.id} className="member-row">
-                    <Avatar user={m.user} size={40} />
+                    <ProfileAvatar user={m.user} role={m.role} groupId={gid} size={40} />
                     <div className="col grow min0">
                       <span className="text-15 medium ellipsis">{m.user.name}</span>
                       <span className="text-12 muted">{m.user.guest ? '게스트' : '카카오'} · {timeAgo(m.joinedAt)} 요청</span>
@@ -97,7 +97,7 @@ export default function MembersPage() {
                 const unknown = unknownGuest(m.user)
                 return (
                   <div key={m.user.id} className="member-row">
-                    <Avatar user={m.user} size={40} />
+                    <ProfileAvatar user={m.user} role={m.role} groupId={gid} size={40} />
                     <div className="col grow min0">
                       <span className="text-15 medium ellipsis">{m.user.name}{me && ' (나)'}</span>
                       {unknown && <span className="text-12 warn-ink">게스트 · 누구인지 확인 필요</span>}
@@ -140,7 +140,7 @@ export default function MembersPage() {
         <div className="col gap-12 pad-sheet">
           <div className="row gap-8 wrap">
             <button type="button" className={`chip ${dmText === TEMPLATES.who ? 'on' : ''}`} onClick={() => setDmText(TEMPLATES.who)}>누구신지 알려주세요</button>
-            <button type="button" className={`chip ${dmText === TEMPLATES.rename ? 'on' : ''}`} onClick={() => setDmText(TEMPLATES.rename)}>프로필 이름 변경 요청</button>
+            <button type="button" className={`chip ${dmText === TEMPLATES.rename ? 'on' : ''}`} onClick={() => setDmText(TEMPLATES.rename)}>닉네임 변경 요청</button>
           </div>
           <label className="field">메시지
             <textarea rows={3} value={dmText} onChange={(e) => setDmText(e.target.value)} maxLength={1000} />

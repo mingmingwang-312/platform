@@ -1,6 +1,7 @@
 package com.moim.group
 
 import com.moim.KST
+import com.moim.auth.AuthService
 import com.moim.common.BadRequestException
 import com.moim.common.ForbiddenException
 import com.moim.common.NotFoundException
@@ -47,6 +48,8 @@ data class GroupDto(
     val owner: UserDto,
     val myRole: Role?,
     val myStatus: MemberStatus?,
+    /** 이 모임에서만 쓰는 내 닉네임. 정하지 않았으면 null. */
+    val myNickname: String?,
     val ended: Boolean,
     val endedAt: LocalDateTime?,
     val memberCount: Long,
@@ -68,6 +71,7 @@ data class MemberDto(val user: UserDto, val role: Role, val status: MemberStatus
 data class MembersDto(val members: List<MemberDto>, val pending: List<MemberDto>)
 data class JoinResult(val groupId: Long, val status: MemberStatus, val attending: Boolean)
 data class RoleRequest(val role: Role)
+data class NicknameRequest(val nickname: String? = null)
 
 @Service
 class GroupService(
@@ -205,7 +209,7 @@ class GroupService(
         memberships.save(m)
 
         if (status == MemberStatus.PENDING) {
-            notify.notify(access.managerIds(g.id), NotificationType.JOIN_REQUEST, g.id, null, userId, "${user.name}님이 ${g.name} 모임에 들어오고 싶어 해요.")
+            notify.notify(access.managerIds(g.id), NotificationType.JOIN_REQUEST, g.id, null, userId, "${m.nickname ?: user.name}님이 ${g.name} 모임에 들어오고 싶어 해요.")
             return JoinResult(g.id, status, false)
         }
         return JoinResult(g.id, status, postService.autoAttend(g, userId))
@@ -219,6 +223,14 @@ class GroupService(
         return toDto(g, m, detail = true)
     }
 
+    /** 이 모임에서만 쓰는 닉네임을 정한다. 비우면 다시 기본 닉네임을 쓴다. */
+    @Transactional
+    fun setNickname(groupId: Long, userId: Long, nickname: String?): GroupDto {
+        val m = access.member(groupId, userId)
+        m.nickname = nickname?.takeIf { it.isNotBlank() }?.let(AuthService::cleanName)
+        return toDto(access.group(groupId), m, detail = true)
+    }
+
     // ---------- 멤버 관리 ----------
 
     @Transactional(readOnly = true)
@@ -226,7 +238,7 @@ class GroupService(
         val me = access.member(groupId, userId)
         val all = memberships.findAllByGroupId(groupId)
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId)), m.role, m.status, m.joinedAt)
+        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId), m.nickname), m.role, m.status, m.joinedAt)
         val active = all.filter { it.status == MemberStatus.ACTIVE }
             .sortedWith(compareBy<Membership> { it.role.ordinal }.thenBy { it.joinedAt })
             .map(::dto)
@@ -302,9 +314,10 @@ class GroupService(
             id = g.id,
             name = g.name,
             intro = g.intro,
-            owner = UserDto.of(access.user(currentOwnerId(g))),
+            owner = currentOwnerId(g).let { UserDto.of(access.user(it), memberships.findByGroupIdAndUserId(g.id, it)?.nickname) },
             myRole = if (active) m.role else null,
             myStatus = m?.status,
+            myNickname = m?.nickname,
             ended = g.ended,
             endedAt = g.endedAt?.atZone(KST)?.toLocalDateTime() ?: g.autoEndAt?.takeIf { g.ended },
             memberCount = memberships.countByGroupIdAndStatus(g.id, MemberStatus.ACTIVE),

@@ -59,6 +59,10 @@ class GroupController(private val service: GroupService) {
     @PostMapping("/invites/{code}/join")
     fun join(@LoginUser userId: Long, @PathVariable code: String) = service.join(code, userId)
 
+    @PutMapping("/groups/{groupId}/nickname")
+    fun nickname(@LoginUser userId: Long, @PathVariable groupId: Long, @RequestBody req: NicknameRequest) =
+        service.setNickname(groupId, userId, req.nickname)
+
     @GetMapping("/groups/{groupId}/members")
     fun members(@LoginUser userId: Long, @PathVariable groupId: Long) = service.members(groupId, userId)
 

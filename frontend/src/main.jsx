@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App.jsx'
 import { AuthProvider } from './auth.jsx'
+import { ProfilePeekProvider } from './components/ProfilePeek.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { registerServiceWorker } from './push.js'
 import './styles.css'
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <ProfilePeekProvider>
+            <App />
+          </ProfilePeekProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

@@ -12,6 +12,7 @@ export const BackIcon = (p) => <svg {...base(p)}><path d="M15 5l-7 7 7 7" /></sv
 export const ChevronIcon = ({ dir = 'right', ...p }) => (
   <svg {...base(p)}><path d={dir === 'left' ? 'M15 5l-7 7 7 7' : dir === 'down' ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7'} /></svg>
 )
+export const UserIcon = (p) => <svg {...base(p)}><circle cx="12" cy="8" r="3.8" /><path d="M4.5 20.5c.9-4 3.8-6 7.5-6s6.6 2 7.5 6" /></svg>
 export const UsersIcon = (p) => (
   <svg {...base(p)}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.5 3.5 5.2" /></svg>
 )

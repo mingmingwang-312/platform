@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api.js'
-import Avatar from '../components/Avatar.jsx'
 import { MailIcon } from '../components/Icons.jsx'
+import { ProfileAvatar } from '../components/ProfilePeek.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { timeAgo } from '../format.js'
 
@@ -19,14 +19,14 @@ export default function MessagesPage() {
         {list?.map((m) => (
           <div key={m.id} className={`msg-card ${m.read ? '' : 'unread'}`}>
             <div className="row gap-10">
-              <Avatar user={m.sender} size={36} />
+              <ProfileAvatar user={m.sender} groupId={m.groupId} size={36} />
               <div className="col grow">
                 <span className="text-14 strong">{m.sender.name}</span>
                 <span className="text-12 muted">{m.groupName} 운영진 · {timeAgo(m.createdAt)}</span>
               </div>
             </div>
             <p className="text-15 lh-16">{m.body}</p>
-            {m.askProfile && <Link to="/me" className="btn primary">프로필 이름 바꾸기</Link>}
+            {m.askProfile && <Link to={`/me?g=${m.groupId}`} className="btn primary">닉네임 바꾸기</Link>}
           </div>
         ))}
       </main>

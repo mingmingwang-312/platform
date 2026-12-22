@@ -43,7 +43,8 @@ class AuthService(
                 .also { it.kakaoId = profile.id }
             else -> users.save(User(name = cleanName(profile.nickname ?: "카카오 사용자"), kakaoId = profile.id))
         }
-        profile.nickname?.let { user.name = cleanName(it) }
+        // 이름은 카카오를 처음 연결할 때만 가져온다. 다시 로그인해도 직접 바꾼 닉네임은 그대로 둔다.
+        if (existing == null) profile.nickname?.let { user.name = cleanName(it) }
         profile.profileImageUrl?.let { user.profileImageUrl = it }
         return issue(user) to user
     }
@@ -113,6 +114,12 @@ class AuthService(
         }
 
         private val HANDOFF_TTL: Duration = Duration.ofMinutes(30)
+
+        fun cleanBio(bio: String): String? {
+            val b = bio.trim().replace(Regex("\\s+"), " ")
+            if (b.length > 30) throw BadRequestException("한 줄 소개는 30자까지 쓸 수 있어요.")
+            return b.ifEmpty { null }
+        }
 
         fun cleanName(name: String): String {
             val n = name.trim().replace(Regex("\\s+"), " ")

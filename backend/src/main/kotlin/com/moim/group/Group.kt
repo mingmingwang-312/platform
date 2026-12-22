@@ -79,6 +79,10 @@ class Membership(
     @Column(length = 20)
     var nickname: String? = null,
 
+    /** 이 모임에서만 쓰는 한 줄 소개. null이면 기본 소개(User.bio). */
+    @Column(length = 30)
+    var bio: String? = null,
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 ) {

@@ -47,7 +47,7 @@ export function ProfilePeekProvider({ children }) {
 
   const mine = peek && peek.user.id === me?.id
   const role = peek && roleLabel(peek.role)
-  const bio = mine ? me.bio : peek?.user.bio
+  const bio = peek?.user.bio
   return (
     <PeekContext.Provider value={open}>
       {children}
@@ -71,7 +71,7 @@ export function ProfilePeekProvider({ children }) {
   )
 }
 
-/** 누르면 프로필 창이 뜨는 아이콘. groupId를 주면 '프로필 수정'에서 그 모임의 닉네임도 바꿀 수 있다. */
+/** 누르면 프로필 창이 뜨는 아이콘. groupId를 주면 '프로필 수정'에서 그 모임의 닉네임·소개도 바꿀 수 있다. */
 export function ProfileAvatar({ user, role, groupId, size }) {
   const open = useContext(PeekContext)
   const peek = useMemo(() => ({ user, role, groupId }), [user, role, groupId])

@@ -64,7 +64,7 @@ class ProfileApiTest {
         val (bowling, running) = groups.map { it["id"].asLong() }
         groups.forEach { call(HttpMethod.POST, "/api/invites/${it["inviteCode"].asString()}/join", sua) }
 
-        val updated = call(HttpMethod.PUT, "/api/groups/$bowling/nickname", sua, """{"nickname":"스트라이크"}""")
+        val updated = call(HttpMethod.PUT, "/api/groups/$bowling/profile", sua, """{"nickname":"스트라이크"}""")
         assertEquals("스트라이크", updated["myNickname"].asString())
         assertTrue(get("/api/groups/$running", sua)["myNickname"].isNull)
 
@@ -96,10 +96,28 @@ class ProfileApiTest {
         assertEquals("스트라이크", noti["actor"]["name"].asString())
 
         // 너무 길면 안 되고, 멤버가 아니면 못 바꾸고, 비우면 기본 닉네임으로
-        call(HttpMethod.PUT, "/api/groups/$bowling/nickname", sua, """{"nickname":"${"가".repeat(21)}"}""", expect = 400)
-        call(HttpMethod.PUT, "/api/groups/$bowling/nickname", guest("남"), """{"nickname":"침입"}""", expect = 403)
-        assertTrue(call(HttpMethod.PUT, "/api/groups/$bowling/nickname", sua, """{"nickname":" "}""")["myNickname"].isNull)
+        call(HttpMethod.PUT, "/api/groups/$bowling/profile", sua, """{"nickname":"${"가".repeat(21)}"}""", expect = 400)
+        call(HttpMethod.PUT, "/api/groups/$bowling/profile", guest("남"), """{"nickname":"침입"}""", expect = 403)
+        assertTrue(call(HttpMethod.PUT, "/api/groups/$bowling/profile", sua, """{"nickname":" "}""")["myNickname"].isNull)
         assertEquals(listOf("민지", "수아"), names(bowling))
+    }
+
+    @Test
+    fun groupBio() {
+        val owner = guest("민지")
+        call(HttpMethod.PATCH, "/api/me", owner, """{"bio":"기본 소개"}""")
+        val (bowling, running) = listOf("볼링", "러닝").map { call(HttpMethod.POST, "/api/groups", owner, """{"name":"$it"}""", expect = 201)["id"].asLong() }
+        fun shown(gid: Long) = get("/api/groups/$gid/members", owner)["members"][0]["user"].let { it["name"].asString() to it["bio"].asString() }
+
+        // 소개만 따로 정하면 닉네임은 기본 그대로
+        assertEquals("밍밍왕 #kr1", call(HttpMethod.PUT, "/api/groups/$bowling/profile", owner, """{"nickname":"","bio":"밍밍왕 #kr1"}""")["myBio"].asString())
+        assertEquals("민지" to "밍밍왕 #kr1", shown(bowling))
+        assertEquals("민지" to "기본 소개", shown(running))
+        assertEquals("기본 소개", get("/api/me", owner)["bio"].asString())
+
+        call(HttpMethod.PUT, "/api/groups/$bowling/profile", owner, """{"bio":"${"가".repeat(31)}"}""", expect = 400)
+        assertTrue(call(HttpMethod.PUT, "/api/groups/$bowling/profile", owner, """{"nickname":"","bio":" "}""")["myBio"].isNull)
+        assertEquals("민지" to "기본 소개", shown(bowling))
     }
 
     @Test

@@ -63,7 +63,7 @@ export const api = {
   endGroup: (id) => request('POST', `/api/groups/${id}/end`),
   reopenGroup: (id) => request('POST', `/api/groups/${id}/reopen`),
   leaveGroup: (id) => request('POST', `/api/groups/${id}/leave`),
-  setGroupNickname: (id, nickname) => request('PUT', `/api/groups/${id}/nickname`, { nickname }),
+  setGroupProfile: (id, body) => request('PUT', `/api/groups/${id}/profile`, body),
   readGroup: (id) => request('POST', `/api/groups/${id}/read`),
   rotateInvite: (id) => request('POST', `/api/groups/${id}/invite/rotate`),
 

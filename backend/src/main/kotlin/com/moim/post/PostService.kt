@@ -334,7 +334,7 @@ class PostService(
         val members = access.membershipMap(post.groupId)
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(UserDto.of(it, members[a.userId]?.nickname), members.activeRole(a.userId), a.status) } }
+        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(UserDto.of(it, members[a.userId]), members.activeRole(a.userId), a.status) } }
         return AttendanceListDto(
             dtos.filter { it.status == AttendanceStatus.GOING },
             dtos.filter { it.status == AttendanceStatus.NOT_GOING },
@@ -349,7 +349,7 @@ class PostService(
     private fun canEdit(post: Post, me: Membership) = post.authorId == me.userId || me.canManage
 
     private fun authorDto(userId: Long, members: Map<Long, Membership>) =
-        AuthorDto(UserDto.of(access.user(userId), members[userId]?.nickname), members.activeRole(userId))
+        AuthorDto(UserDto.of(access.user(userId), members[userId]), members.activeRole(userId))
 
     private fun Map<Long, Membership>.activeRole(userId: Long) = this[userId]?.takeIf { it.status == MemberStatus.ACTIVE }?.role
 

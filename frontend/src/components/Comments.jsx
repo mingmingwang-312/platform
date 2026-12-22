@@ -105,7 +105,7 @@ export default function Comments({ postId, group, groupId, canWrite = true, onCo
             </div>
           )}
           <form className="comment-form" onSubmit={submit}>
-            <ProfileAvatar user={{ ...user, name: group?.myNickname ?? user.name }} role={group?.myRole} groupId={groupId} size={32} />
+            <ProfileAvatar user={{ ...user, name: group?.myNickname ?? user.name, bio: group?.myBio ?? user.bio }} role={group?.myRole} groupId={groupId} size={32} />
             <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={replyTo ? '답글 달기' : '댓글 달기 (@이름으로 태그)'} maxLength={1000} aria-label={replyTo ? '답글' : '댓글'} />
             <button className="text-btn strong green" disabled={!text.trim() || busy}>올리기</button>
           </form>

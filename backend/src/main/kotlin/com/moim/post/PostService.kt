@@ -487,6 +487,7 @@ class PostService(
             val names = byOwner[a.userId].orEmpty().map(Companion::name)
             AttendeeDto(
                 UserDto.of(user, members[a.userId]), members.activeRole(a.userId), a.status,
+                names.size,
                 if (me.canManage || a.userId == userId) names else emptyList(),
                 if (me.canManage) memberFee(post, a, names.size) else null,
             )

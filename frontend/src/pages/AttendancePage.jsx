@@ -21,6 +21,7 @@ function Row({ a, groupId, right }) {
         </div>
         {right}
       </div>
+      {a.companionCount > a.companions.length && <span className="text-13 muted companion-row">{a.user.name}님 동반 {a.companionCount}명</span>}
       {a.companions.map((name, i) => (
         <div key={i} className="row gap-8 companion-row">
           <CompanionAvatar name={name} />

@@ -60,10 +60,12 @@ class FeeAndCalendarTest {
         assertEquals(50000, withFriend["fee"]["mine"]["amount"].asInt())
         assertEquals("WAITING", withFriend["fee"]["mine"]["status"].asString())
 
-        // 동반인은 방장과 데려오는 본인에게만 보인다. 참석 인원에는 모두에게 똑같이 들어간다
+        // 동반인 이름은 방장과 데려오는 본인에게만, 인원은 모두에게 보인다
         fun companionsSeenBy(token: String) = call(GET, "$p/attendance", token).let { list ->
             assertEquals(4, list["goingCount"].asInt())
-            list["going"].single { it["user"]["id"].asLong() == subinId }["companions"].toList().map { it.asString() }
+            val attendee = list["going"].single { it["user"]["id"].asLong() == subinId }
+            assertEquals(1, attendee["companionCount"].asInt())
+            attendee["companions"].toList().map { it.asString() }
         }
         assertEquals(listOf("다인"), companionsSeenBy(subin))
         assertEquals(listOf("다인"), companionsSeenBy(owner))

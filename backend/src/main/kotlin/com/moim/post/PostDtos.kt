@@ -130,8 +130,15 @@ data class CompanionsRequest(val names: List<String> = emptyList())
 data class FeeSentRequest(val sent: Boolean)
 data class FeeConfirmRequest(val confirmed: Boolean)
 
-/** companions(이름)는 방장·부방장과 데려오는 본인에게만, fee는 방장·부방장에게만 준다. */
-data class AttendeeDto(val user: UserDto, val role: Role?, val status: AttendanceStatus, val companions: List<String>, val fee: MemberFeeDto?)
+/** companions(이름)는 방장·부방장과 데려오는 본인에게만 주고, 다른 멤버는 companionCount(인원)만 본다. fee는 방장·부방장에게만 준다. */
+data class AttendeeDto(
+    val user: UserDto,
+    val role: Role?,
+    val status: AttendanceStatus,
+    val companionCount: Int,
+    val companions: List<String>,
+    val fee: MemberFeeDto?,
+)
 data class FeeTotalDto(val amount: Int, val collected: Long, val expected: Long)
 data class AttendanceListDto(
     val going: List<AttendeeDto>,

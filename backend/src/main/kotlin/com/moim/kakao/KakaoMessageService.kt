@@ -17,7 +17,7 @@ import java.time.Instant
 import java.util.concurrent.Executors
 
 /** available: 서버에서 이 기능을 켰는지, expired: 다시 연결해야 보낼 수 있는지. */
-data class KakaoMessageStatus(val available: Boolean, val on: Boolean, val expired: Boolean, val lastError: String?)
+data class KakaoMessageStatus(val available: Boolean, val on: Boolean, val expired: Boolean, val lastError: String?, val lastSentAt: Instant?, val lastSentCount: Int?)
 
 /**
  * 공지·태그 알림을 카카오톡 메시지로 보낸다. 카카오 규칙상 서비스가 아니라 **글쓴이가 카톡 친구에게** 보내는 1:1 메시지다.
@@ -37,7 +37,7 @@ class KakaoMessageService(
 
     fun status(userId: Long): KakaoMessageStatus {
         val link = links.findById(userId).orElse(null)
-        return KakaoMessageStatus(available, link != null, link?.expired == true, link?.lastError)
+        return KakaoMessageStatus(available, link != null, link?.expired == true, link?.lastError, link?.lastSentAt, link?.lastSentCount)
     }
 
     fun consentUrl(redirectUri: String): String {
@@ -90,41 +90,53 @@ class KakaoMessageService(
         }
     }
 
+    /** [friendId]에게 시험 카톡을 보낸다. 실패하면 카카오가 알려 준 이유를 오류로 돌려준다. */
+    fun sendTest(userId: Long, friendId: Long): KakaoMessageStatus {
+        if (reachableFriends(userId).none { it.id == friendId }) throw BadRequestException("지금 카톡을 보낼 수 없는 친구예요.")
+        deliver(userId, setOf(friendId), "Gruping", "시험 카톡이에요. 이 메시지가 보이면 공지와 태그도 카톡으로 받을 수 있어요.", "/notifications")
+        return status(userId).also { s -> s.lastError?.let { throw BadRequestException(it) } }
+    }
+
     private fun deliver(senderId: Long, receiverIds: Set<Long>, title: String, text: String, path: String) {
         val link = links.findById(senderId).orElse(null)?.takeIf { !it.expired } ?: return
-        val on = links.findAllById(receiverIds).map { it.userId }
-        val kakaoIds = users.findAllById(on).mapNotNull { it.kakaoId }.toSet()
-        if (kakaoIds.isEmpty()) return remember(link) { it.lastError = NOBODY_ON }
         val body = "[$title]\n$text".let { if (it.length > MAX_TEXT) it.take(MAX_TEXT - 1) + "…" else it }
         val url = properties.siteUrl.trimEnd('/') + path
-        var error: Int? = null
-        var failed = false
-        var noFriends = false
-        try {
-            val uuids = withToken(link) { kakao.friends(it) }.filter { it.id in kakaoIds }.map { it.uuid }
-            noFriends = uuids.isEmpty()
+        var sent = 0
+        val error = try {
+            val on = links.findAllById(receiverIds).map { it.userId }
+            val kakaoIds = users.findAllById(on).mapNotNull { it.kakaoId }.toSet()
+            val uuids = if (kakaoIds.isEmpty()) emptyList() else withToken(link) { kakao.friends(it) }.filter { it.id in kakaoIds }.map { it.uuid }
+            var problem = when {
+                kakaoIds.isEmpty() -> NOBODY_ON
+                uuids.isEmpty() -> NO_FRIENDS
+                else -> null
+            }
             for (chunk in uuids.chunked(KakaoClient.MAX_RECEIVERS)) {
                 // 한 묶음이 실패해도(상대가 메시지를 막은 경우 등) 나머지는 보낸다.
                 try {
-                    val failures = withToken(link) { kakao.sendText(it, chunk, body, url) }
-                    if (failures.isNotEmpty()) { failed = true; error = failures.first() }
+                    val result = withToken(link) { kakao.sendText(it, chunk, body, url) }
+                    sent += result.sent
+                    if (result.sent < chunk.size) problem = explain(result.failures.firstOrNull())
                 } catch (e: KakaoApiException) {
-                    failed = true
-                    error = e.code
                     log.warn("카카오톡 메시지 실패 {} {}: {}", e.status, e.code, e.message)
+                    problem = explain(e.code)
                     if (link.expired) break
                 }
             }
+            problem
         } catch (e: KakaoApiException) {
-            failed = true
-            error = e.code
             log.warn("카카오 친구 목록 실패 {} {}: {}", e.status, e.code, e.message)
+            explain(e.code)
+        } catch (e: RuntimeException) {
+            log.warn("카카오톡 메시지 오류", e)
+            explain(null)
         }
+        log.info("카카오톡 메시지: 대상 {}명, 전송 {}명, 결과 {}", receiverIds.size, sent, error ?: "정상")
         remember(link) {
-            it.lastError = when {
-                failed -> explain(error)
-                noFriends -> NO_FRIENDS
-                else -> null
+            it.lastError = error
+            if (sent > 0) {
+                it.lastSentAt = Instant.now()
+                it.lastSentCount = sent
             }
         }
     }
@@ -192,7 +204,7 @@ class KakaoMessageService(
             -10, -532 -> "오늘 보낼 수 있는 카카오톡 메시지를 다 썼어요. 내일 다시 보낼 수 있어요."
             -533, -536 -> "받는 사람이 오늘 받을 수 있는 카카오톡 메시지가 꽉 찼어요."
             -530 -> "받는 사람이 카카오톡 메시지를 받지 않도록 해 뒀어요."
-            else -> "카카오톡 메시지를 보내지 못했어요. 잠시 뒤 다시 시도해 주세요."
+            else -> "카카오톡 메시지를 보내지 못했어요. (카카오 코드 ${code ?: "없음"})"
         }
     }
 }

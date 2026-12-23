@@ -230,6 +230,23 @@ class KakaoMessageTest {
     }
 
     @Test
+    fun testMessageTellsResultRightAway() {
+        val owner = login(51)
+        val friend = login(52)
+        val friendId = call(HttpMethod.GET, "/api/me", friend)["id"].asLong()
+        turnOn(owner, "51"); turnOn(friend, "52")
+        val body = """{"userId":$friendId}"""
+        call(HttpMethod.POST, "/api/kakao-message/test", owner, body, 400) // 카톡 친구가 아님
+        friends[51] = listOf(52)
+        val ok = call(HttpMethod.POST, "/api/kakao-message/test", owner, body)
+        assertEquals(1, ok["lastSentCount"].asInt())
+        assertFalse(ok["lastSentAt"].isNull)
+        assertEquals(1, sent.size)
+        sendError = -999
+        assertTrue("-999" in call(HttpMethod.POST, "/api/kakao-message/test", owner, body, 400)["message"].asString())
+    }
+
+    @Test
     fun remembersQuotaError() {
         val owner = login(31)
         val friend = login(32)

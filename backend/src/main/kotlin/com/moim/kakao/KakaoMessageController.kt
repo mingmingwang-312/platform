@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController
 
 data class KakaoMessageOnRequest(val code: String, val redirectUri: String)
 
+data class KakaoMessageTestRequest(val userId: Long)
+
 /** 공지·태그를 카카오톡 메시지로 주고받는 설정. */
 @RestController
 @RequestMapping("/api/kakao-message")
@@ -34,4 +36,8 @@ class KakaoMessageController(private val service: KakaoMessageService) {
 
     @GetMapping("/friends")
     fun friends(@LoginUser userId: Long) = service.reachableFriends(userId)
+
+    /** 친구 한 명에게 시험 카톡을 바로 보내고 결과를 알려 준다. */
+    @PostMapping("/test")
+    fun test(@LoginUser userId: Long, @RequestBody req: KakaoMessageTestRequest) = service.sendTest(userId, req.userId)
 }

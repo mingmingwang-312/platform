@@ -24,6 +24,9 @@ data class KakaoTokens(val accessToken: String, val expiresIn: Long, val refresh
 /** 카카오톡 친구. id는 우리 앱의 회원번호(User.kakaoId), uuid는 메시지를 보낼 때 쓰는 값이다. */
 data class KakaoFriend(val id: Long, val uuid: String)
 
+/** 메시지 전송 결과. sent는 카카오가 보냈다고 답한 사람 수, failures는 실패한 사람들의 오류 코드. */
+data class KakaoSendResult(val sent: Int, val failures: List<Int>)
+
 /** 카카오 API가 거절한 요청. code는 카카오 오류 코드(없으면 null). */
 class KakaoApiException(val status: Int, val code: Int?, message: String) : RuntimeException(message)
 
@@ -94,8 +97,8 @@ class KakaoClient(private val properties: MoimProperties, private val objectMapp
         return found
     }
 
-    /** 친구에게 텍스트 메시지를 보낸다. 한 번에 [MAX_RECEIVERS]명까지. 일부만 실패하면 그 오류 코드들을 돌려준다. */
-    fun sendText(accessToken: String, uuids: List<String>, text: String, url: String): List<Int> {
+    /** 친구에게 텍스트 메시지를 보낸다. 한 번에 [MAX_RECEIVERS]명까지. */
+    fun sendText(accessToken: String, uuids: List<String>, text: String, url: String): KakaoSendResult {
         val link = mapOf("web_url" to url, "mobile_web_url" to url)
         val template = mapOf("object_type" to "text", "text" to text, "link" to link, "button_title" to "열어 보기")
         val res = post(
@@ -103,7 +106,10 @@ class KakaoClient(private val properties: MoimProperties, private val objectMapp
             mapOf("receiver_uuids" to objectMapper.writeValueAsString(uuids), "template_object" to objectMapper.writeValueAsString(template)),
             accessToken,
         )
-        return res.path("failure_info").toList().map { it.path("code").asInt(0) }
+        return KakaoSendResult(
+            sent = res.path("successful_receiver_uuids").toList().size,
+            failures = res.path("failure_info").toList().map { it.path("code").asInt(0) },
+        )
     }
 
     private fun get(url: String, accessToken: String): JsonNode = call {

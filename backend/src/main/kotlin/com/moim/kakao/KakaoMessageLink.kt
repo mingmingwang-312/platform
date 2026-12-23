@@ -34,6 +34,10 @@ class KakaoMessageLink(
     @Column(length = 200)
     var lastError: String? = null,
 
+    /** 마지막으로 카톡이 나간 때와 받은 사람 수. */
+    var lastSentAt: Instant? = null,
+    var lastSentCount: Int? = null,
+
     @Column(nullable = false)
     val createdAt: Instant = Instant.now(),
 )

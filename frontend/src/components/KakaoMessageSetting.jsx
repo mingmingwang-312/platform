@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import { timeAgo } from '../format.js'
 import { KakaoButton } from '../pages/StartPage.jsx'
 import { useToast } from './Toast.jsx'
 
@@ -29,6 +30,15 @@ export function KakaoMessageSetting() {
       setFriends(await api.kakaoMessageFriends())
     } catch (e) {
       setStatus(await api.kakaoMessage().catch(() => status)) // 연결이 끊긴 게 드러났으면 '다시 연결하기'를 보여 준다
+      throw e
+    }
+  })
+  const sendTest = (friend) => run(async () => {
+    try {
+      setStatus(await api.kakaoMessageTest(friend.id))
+      toast(`${friend.name}님에게 시험 카톡을 보냈어요.`)
+    } catch (e) {
+      setStatus(await api.kakaoMessage().catch(() => status))
       throw e
     }
   })
@@ -64,12 +74,18 @@ export function KakaoMessageSetting() {
             </>
           ) : (
             <>
-              {status.lastError && <p className="text-13 lh">지난번 카톡: {status.lastError}</p>}
+              {status.lastSentAt && <p className="text-13 lh">마지막으로 보낸 카톡: {status.lastSentCount}명, {timeAgo(status.lastSentAt)}</p>}
+              {status.lastError && <p className="text-13 lh">지난번 문제: {status.lastError}</p>}
               {friends === null
                 ? <button className="btn ghost mini" disabled={busy} onClick={showFriends}>카톡을 보낼 수 있는 친구 보기</button>
-                : <p className="text-13 lh">{friends.length > 0
-                  ? `보낼 수 있는 친구: ${friends.map((f) => f.name).join(', ')}`
-                  : '아직 보낼 수 있는 친구가 없어요. 카톡 친구가 Gruping에서 이 알림을 켜면 여기에 보여요.'}</p>}
+                : friends.length === 0
+                  ? <p className="text-13 lh">아직 보낼 수 있는 친구가 없어요. 카톡 친구가 Gruping에서 이 알림을 켜면 여기에 보여요.</p>
+                  : friends.map((f) => (
+                    <div key={f.id} className="row gap-8">
+                      <span className="text-14 grow ellipsis">{f.name}</span>
+                      <button className="btn ghost mini" disabled={busy} onClick={() => sendTest(f)}>시험 카톡 보내기</button>
+                    </div>
+                  ))}
             </>
           )}
         </div>

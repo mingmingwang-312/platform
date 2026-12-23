@@ -1,6 +1,7 @@
 package com.moim.group
 
 import com.moim.KST
+import com.moim.nowKst
 import com.moim.auth.AuthService
 import com.moim.common.BadRequestException
 import com.moim.common.ForbiddenException
@@ -27,6 +28,8 @@ data class GroupRequest(
     val capacity: Int? = null,
     val autoEndAt: LocalDateTime? = null,
     val approvalRequired: Boolean = false,
+    /** 보내지 않으면(null) 그대로 두고, 빈 글자를 보내면 지운다. */
+    val icon: String? = null,
 )
 
 data class ScheduleDto(
@@ -44,6 +47,7 @@ data class NoticeBriefDto(val id: Long, val title: String?, val eventAt: LocalDa
 data class GroupDto(
     val id: Long,
     val name: String,
+    val icon: String?,
     val intro: String?,
     val owner: UserDto,
     val myRole: Role?,
@@ -111,6 +115,7 @@ class GroupService(
             approvalRequired = req.approvalRequired,
             inviteCode = newCode(),
             ownerId = userId,
+            icon = req.icon?.let(::cleanIcon),
         )
         groups.save(group)
         val m = memberships.save(Membership(group.id, userId, Role.OWNER, MemberStatus.ACTIVE))
@@ -132,6 +137,7 @@ class GroupService(
         g.capacity = cleanCapacity(req.capacity)
         g.autoEndAt = req.autoEndAt
         g.approvalRequired = req.approvalRequired
+        req.icon?.let { g.icon = cleanIcon(it) }
         return toDto(g, m, detail = true)
     }
 
@@ -310,12 +316,13 @@ class GroupService(
         }
         val canManage = m?.canManage == true
         val notices = if (!detail) null else posts.findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(g.id, PostType.NOTICE, false)
-            .filter { it.pinned }
+            .filter { it.pinned && !it.isPast(nowKst().toLocalDate()) }
             .sortedWith(compareByDescending<com.moim.post.Post> { it.isSchedule }.thenByDescending { it.id })
             .map { NoticeBriefDto(it.id, it.title, it.eventAt, postService.firstPlace(it.id)?.name, if (it.attendanceEnabled) postService.goingCount(it.id) else null) }
         return GroupDto(
             id = g.id,
             name = g.name,
+            icon = g.icon,
             intro = g.intro,
             owner = currentOwnerId(g).let { UserDto.of(access.user(it), memberships.findByGroupIdAndUserId(g.id, it)) },
             myRole = if (active) m.role else null,
@@ -346,6 +353,15 @@ class GroupService(
         if (n.isEmpty()) throw BadRequestException("모임 이름을 적어 주세요.")
         if (n.length > 40) throw BadRequestException("모임 이름은 40자까지 쓸 수 있어요.")
         return n
+    }
+
+    private fun cleanIcon(icon: String): String? {
+        val i = icon.trim()
+        if (i.isEmpty()) return null
+        val photo = i.length <= 200 && i.startsWith("/uploads/") && !i.contains("..")
+        val emoji = i.length <= 16 && i.none { it.code < 128 || it.isLetterOrDigit() || it.isWhitespace() }
+        if (!photo && !emoji) throw BadRequestException("모임 아이콘이 올바르지 않아요.")
+        return i
     }
 
     private fun cleanCapacity(capacity: Int?): Int? {

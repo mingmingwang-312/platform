@@ -1,10 +1,18 @@
 import { useMemo, useRef, useState } from 'react'
 import Avatar from './Avatar.jsx'
 
-/** @를 치면 모임 멤버를 골라 태그할 수 있는 입력창. */
+/** 글을 태그인 부분과 아닌 부분으로 나눈다. 실제로 알림이 가는 이름(모임 멤버, 모두)만 태그로 본다. */
+export function findTags(text, members, meId) {
+  const names = [...members.filter((m) => m.user.id !== meId).map((m) => m.user.name), '모두'].sort((a, b) => b.length - a.length)
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return text.split(new RegExp(`(@(?:${escaped.join('|')}))`, 'g')).map((part, i) => ({ text: part, tag: i % 2 === 1 }))
+}
+
+/** @를 치면 모임 멤버를 골라 태그할 수 있는 입력창. 태그된 이름은 글이 올라갔을 때처럼 색으로 보여 준다. */
 export default function MentionTextarea({ value, onChange, members = [], meId, textareaRef, ...props }) {
   const innerRef = useRef()
   const ref = textareaRef ?? innerRef
+  const mirrorRef = useRef()
   const [query, setQuery] = useState(null)
 
   const detect = (text, caret) => {
@@ -34,14 +42,21 @@ export default function MentionTextarea({ value, onChange, members = [], meId, t
 
   return (
     <div className="mention-box">
+      <div className="mention-input">
+      {/* 글자는 뒤에 겹친 층이 그리고, 입력창은 커서와 선택만 보여 준다. */}
+      <div ref={mirrorRef} className={`mention-mirror ${props.className ?? ''}`} aria-hidden="true">
+        {findTags(value, members, meId).map((t, i) => (t.tag ? <span key={i} className="mention">{t.text}</span> : t.text))}{'\n'}
+      </div>
       <textarea
         ref={ref}
         value={value}
+        onScroll={(e) => { mirrorRef.current.scrollTop = e.target.scrollTop }}
         onChange={(e) => { onChange(e.target.value); detect(e.target.value, e.target.selectionStart) }}
         onClick={(e) => detect(value, e.target.selectionStart)}
         onBlur={() => setTimeout(() => setQuery(null), 150)}
         {...props}
       />
+      </div>
       {candidates.length > 0 && (
         <div className="mention-list" role="listbox" aria-label="태그할 멤버">
           {candidates.map((c, i) => (

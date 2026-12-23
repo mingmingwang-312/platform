@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
+import KakaoSend from '../components/KakaoSend.jsx'
 import Comments from '../components/Comments.jsx'
 import { MoreIcon, PinIcon, CommentIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
@@ -66,6 +67,7 @@ export default function PostPage() {
               <LikeButton post={post} onChange={setPost} />
               <span className="action-btn"><CommentIcon />{post.commentCount}</span>
             </div>
+            <KakaoSend post={post} />
           </article>
         )}
         <Comments postId={post.id} group={group} groupId={post.groupId} canWrite={!group?.ended} />

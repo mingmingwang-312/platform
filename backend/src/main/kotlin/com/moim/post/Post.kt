@@ -10,6 +10,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 enum class PostType { POST, NOTICE, POLL }
@@ -37,6 +38,9 @@ class Post(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
 ) {
     val isSchedule: Boolean get() = type == PostType.NOTICE && eventAt != null
+
+    /** 기간(일정 날짜, 일정이 없으면 투표 마감일)이 [today]보다 앞이면 지난 공지다. 당일에는 아직 보여 준다. */
+    fun isPast(today: LocalDate): Boolean = (eventAt ?: pollDeadline)?.toLocalDate()?.isBefore(today) == true
 }
 
 @Entity

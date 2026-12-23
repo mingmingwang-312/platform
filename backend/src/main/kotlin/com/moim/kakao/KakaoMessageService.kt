@@ -11,17 +11,17 @@ import com.moim.user.UserDto
 import com.moim.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
-import java.util.concurrent.Executors
 
 /** available: 서버에서 이 기능을 켰는지, expired: 다시 연결해야 보낼 수 있는지. */
-data class KakaoMessageStatus(val available: Boolean, val on: Boolean, val expired: Boolean, val lastError: String?)
+data class KakaoMessageStatus(val available: Boolean, val on: Boolean, val expired: Boolean)
+
+/** 카톡을 보낸 결과. error는 못 보낸 사람이 있을 때의 이유. */
+data class KakaoSendOutcome(val sent: Int, val error: String?)
 
 /**
- * 공지·태그 알림을 카카오톡 메시지로 보낸다. 카카오 규칙상 서비스가 아니라 **글쓴이가 카톡 친구에게** 보내는 1:1 메시지다.
- * 그래서 글쓴이와 받는 사람이 카톡 친구이고, 둘 다 이 알림을 켜서 동의했을 때만 간다. 나머지는 휴대폰 알림·앱 안 알림으로 받는다.
+ * 카카오톡 메시지. 카카오 규칙상 서비스가 자동으로 보낼 수 없고, **이용자가 카톡 친구를 직접 골라** 보내는 1:1 메시지만 된다.
+ * 보내는 사람과 받는 사람이 카톡 친구이고, 둘 다 이 기능을 켜서 동의했을 때만 간다. 자동 알림은 휴대폰 알림(웹 푸시)이 맡는다.
  */
 @Service
 class KakaoMessageService(
@@ -31,13 +31,12 @@ class KakaoMessageService(
     private val properties: MoimProperties,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val executor = Executors.newSingleThreadExecutor { Thread(it, "kakao-message").apply { isDaemon = true } }
 
     private val available get() = properties.kakao.messageAvailable
 
     fun status(userId: Long): KakaoMessageStatus {
         val link = links.findById(userId).orElse(null)
-        return KakaoMessageStatus(available, link != null, link?.expired == true, link?.lastError)
+        return KakaoMessageStatus(available, link != null, link?.expired == true)
     }
 
     fun consentUrl(redirectUri: String): String {
@@ -58,7 +57,7 @@ class KakaoMessageService(
 
     fun turnOff(userId: Long) = links.deleteById(userId)
 
-    /** 지금 내가 카카오톡 메시지를 보낼 수 있는 사람들(카톡 친구이면서 이 알림을 켠 사람). */
+    /** 지금 내가 카카오톡 메시지를 보낼 수 있는 사람들(카톡 친구이면서 이 기능을 켠 사람). */
     fun reachableFriends(userId: Long): List<UserDto> {
         checkAvailable()
         val link = links.findById(userId).orElse(null) ?: throw BadRequestException("카카오톡 메시지를 먼저 켜 주세요.")
@@ -72,53 +71,36 @@ class KakaoMessageService(
         return users.findAllById(on).filter { it.kakaoId in friendIds }.map { UserDto.of(it) }
     }
 
-    /** [senderId]가 쓴 공지·태그를 [receiverIds]에게 보낸다. 글 저장이 끝난 뒤 따로 보내서 저장을 늦추지 않는다. */
-    fun send(senderId: Long, receiverIds: Collection<Long>, title: String, text: String, path: String) {
-        if (!available || receiverIds.isEmpty()) return
-        val ids = receiverIds.toSet() - senderId
-        val task = Runnable {
-            executor.execute {
-                runCatching { deliver(senderId, ids, title, text, path) }.onFailure { log.warn("카카오톡 메시지 오류: {}", it.message) }
-            }
-        }
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
-                override fun afterCommit() = task.run()
-            })
-        } else {
-            task.run()
-        }
-    }
-
-    private fun deliver(senderId: Long, receiverIds: Set<Long>, title: String, text: String, path: String) {
-        val link = links.findById(senderId).orElse(null)?.takeIf { !it.expired } ?: return
-        val on = links.findAllById(receiverIds).map { it.userId }
+    /** [senderId]가 고른 카톡 친구 [receiverIds]에게 바로 보내고 결과를 돌려준다. [path]는 메시지를 눌렀을 때 열 화면. */
+    fun send(senderId: Long, receiverIds: Collection<Long>, title: String, text: String, path: String): KakaoSendOutcome {
+        checkAvailable()
+        val link = links.findById(senderId).orElse(null) ?: throw BadRequestException("카카오톡 메시지를 먼저 켜 주세요.")
+        val on = links.findAllById(receiverIds.toSet() - senderId).map { it.userId }
         val kakaoIds = users.findAllById(on).mapNotNull { it.kakaoId }.toSet()
-        if (kakaoIds.isEmpty()) return
         val body = "[$title]\n$text".let { if (it.length > MAX_TEXT) it.take(MAX_TEXT - 1) + "…" else it }
         val url = properties.siteUrl.trimEnd('/') + path
-        var error: Int? = null
-        var failed = false
-        try {
-            val uuids = withToken(link) { kakao.friends(it) }.filter { it.id in kakaoIds }.map { it.uuid }
-            for (chunk in uuids.chunked(KakaoClient.MAX_RECEIVERS)) {
-                // 한 묶음이 실패해도(상대가 메시지를 막은 경우 등) 나머지는 보낸다.
-                try {
-                    val failures = withToken(link) { kakao.sendText(it, chunk, body, url) }
-                    if (failures.isNotEmpty()) { failed = true; error = failures.first() }
-                } catch (e: KakaoApiException) {
-                    failed = true
-                    error = e.code
-                    log.warn("카카오톡 메시지 실패 {} {}: {}", e.status, e.code, e.message)
-                    if (link.expired) break
-                }
-            }
+        val uuids = try {
+            withToken(link) { kakao.friends(it) }.filter { it.id in kakaoIds }.map { it.uuid }
         } catch (e: KakaoApiException) {
-            failed = true
-            error = e.code
             log.warn("카카오 친구 목록 실패 {} {}: {}", e.status, e.code, e.message)
+            return KakaoSendOutcome(0, explain(e.code))
         }
-        remember(link) { it.lastError = if (failed) explain(error) else null }
+        if (uuids.isEmpty()) return KakaoSendOutcome(0, "고른 사람에게 지금 카톡을 보낼 수 없어요. 친구 목록을 다시 열어 주세요.")
+        var sent = 0
+        var error: String? = null
+        for (chunk in uuids.chunked(KakaoClient.MAX_RECEIVERS)) {
+            // 한 묶음이 실패해도(상대가 메시지를 막은 경우 등) 나머지는 보낸다.
+            try {
+                val result = withToken(link) { kakao.sendText(it, chunk, body, url) }
+                sent += result.sent
+                if (result.sent < chunk.size) error = explain(result.failures.firstOrNull())
+            } catch (e: KakaoApiException) {
+                log.warn("카카오톡 메시지 실패 {} {}: {}", e.status, e.code, e.message)
+                error = explain(e.code)
+                if (link.expired) break
+            }
+        }
+        return KakaoSendOutcome(sent, error)
     }
 
     /** 액세스 토큰이 만료됐으면 갱신해서 [block]을 실행한다. 갱신도 안 되면 다시 연결이 필요한 상태로 표시한다. */

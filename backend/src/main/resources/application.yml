@@ -29,7 +29,7 @@ moim:
   kakao:
     rest-api-key: ${KAKAO_REST_API_KEY:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
-    # 공지·태그 카카오톡 메시지. 콘솔에서 동의항목(friends, talk_message)을 켠 뒤 true로.
+    # 글을 카카오톡 메시지로 골라 보내기. 콘솔에서 동의항목(friends, talk_message)을 켠 뒤 true로.
     message-enabled: ${KAKAO_MESSAGE_ENABLED:false}
   # 휴대폰 알림(웹 푸시). 키는 비워 두면 자동으로 만들어 DB에 저장한다.
   push:

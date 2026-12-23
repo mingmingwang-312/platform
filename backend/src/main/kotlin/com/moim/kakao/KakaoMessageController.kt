@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController
 
 data class KakaoMessageOnRequest(val code: String, val redirectUri: String)
 
-/** 공지·태그를 카카오톡 메시지로 주고받는 설정. */
+/** 카카오톡 메시지 설정. */
 @RestController
 @RequestMapping("/api/kakao-message")
 class KakaoMessageController(private val service: KakaoMessageService) {

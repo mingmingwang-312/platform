@@ -87,10 +87,10 @@ export function AuthProvider({ children }) {
     window.location.href = url
   }, [])
 
-  // 카카오톡 메시지 알림을 켤 때: 친구 목록·메시지 전송 동의를 추가로 받고 알림 화면으로 돌아온다.
-  const startKakaoMessage = useCallback(async () => {
-    const { url } = await api.kakaoMessageUrl(`${window.location.origin}/auth/kakao`)
-    sessionStorage.setItem('moim.returnTo', '/notifications')
+  // 카카오톡 메시지를 켤 때: 친구 목록·메시지 전송 동의를 추가로 받고 원래 화면으로 돌아온다. 주소를 미리 받아 뒀으면 바로 넘어간다.
+  const startKakaoMessage = useCallback(async (returnTo, readyUrl) => {
+    const url = readyUrl ?? (await api.kakaoMessageUrl(`${window.location.origin}/auth/kakao`)).url
+    sessionStorage.setItem('moim.returnTo', returnTo)
     sessionStorage.setItem('moim.kakaoFor', 'message')
     window.location.href = url
   }, [])

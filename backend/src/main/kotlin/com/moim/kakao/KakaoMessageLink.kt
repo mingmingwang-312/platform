@@ -8,8 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository
 import java.time.Instant
 
 /**
- * 카카오톡 메시지 알림을 켠 사람. 켜 둔 사람끼리만 주고받는다.
- * 토큰은 이 사람이 쓴 공지·태그를 이 사람 이름으로 보낼 때 쓴다. 받기만 할 때는 필요 없다.
+ * 카카오톡 메시지를 켠 사람. 켜 둔 사람끼리만 주고받는다.
+ * 토큰은 이 사람이 친구를 골라 자기 글을 카톡으로 보낼 때 쓴다. 받기만 할 때는 필요 없다.
  */
 @Entity
 @Table(name = "kakao_message_links")
@@ -29,10 +29,6 @@ class KakaoMessageLink(
     /** 카카오 연결이 끊겨 다시 동의를 받아야 보낼 수 있는 상태. */
     @Column(nullable = false)
     var expired: Boolean = false,
-
-    /** 마지막으로 보낼 때 생긴 문제. 잘 보냈으면 null. */
-    @Column(length = 200)
-    var lastError: String? = null,
 
     @Column(nullable = false)
     val createdAt: Instant = Instant.now(),

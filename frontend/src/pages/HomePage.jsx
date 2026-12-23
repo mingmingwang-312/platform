@@ -7,6 +7,7 @@ import Avatar from '../components/Avatar.jsx'
 import Drawer from '../components/Drawer.jsx'
 import { PushBanner } from '../components/PushPrompt.jsx'
 import { RecoveryBanner } from '../components/Recovery.jsx'
+import GroupBadge from '../components/GroupBadge.jsx'
 import { BellIcon, MenuIcon, PlusIcon } from '../components/Icons.jsx'
 import { APP_NAME } from '../config.js'
 import { LogoWordmark } from '../components/Logo.jsx'
@@ -20,7 +21,7 @@ export function GroupCard({ g }) {
   const inner = (
     <>
       <div className="row between gap-8">
-        <span className="strong text-17 ellipsis">{g.name}</span>
+        <span className="row gap-10 min0"><GroupBadge group={g} /><span className="strong text-17 ellipsis">{g.name}</span></span>
         <span className={`pill ${g.myRole === 'OWNER' || g.myRole === 'MANAGER' ? 'green' : ''}`}>
           {pending ? '승인 대기' : roleText[g.myRole]}
         </span>

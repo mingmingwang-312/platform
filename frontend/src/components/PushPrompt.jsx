@@ -39,12 +39,16 @@ function usePush() {
   const [state, setState] = useState(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { pushState().then(setState).catch(() => setState('unsupported')) }, [])
-  const run = (fn) => async () => {
+  // 스위치는 누르는 즉시 움직이고(want), 실제 처리가 끝나면 진짜 상태로 맞춘다. 실패하면 되돌아간다.
+  const [want, setWant] = useState(null)
+  const run = (fn, next) => async () => {
     setBusy(true)
+    setWant(next)
     try { setState(await fn()) } catch { setState(await pushState().catch(() => 'unsupported')) }
+    setWant(null)
     setBusy(false)
   }
-  return { state, busy, enable: run(enablePush), disable: run(disablePush) }
+  return { state, busy, on: want ?? state === 'on', enable: run(enablePush, true), disable: run(disablePush, false) }
 }
 
 /** 홈 화면에 보이는 안내 카드. 이미 켰거나, 닫았거나, 지원하지 않는 기기면 보이지 않는다. */
@@ -74,7 +78,7 @@ export function PushBanner() {
 
 /** 알림 화면의 '휴대폰 알림' 설정 줄. */
 export function PushSetting() {
-  const { state, busy, enable, disable } = usePush()
+  const { state, busy, on, enable, disable } = usePush()
   useInstallHandoff(state)
   if (!state) return null
   const note = {
@@ -93,7 +97,7 @@ export function PushSetting() {
         <input
           type="checkbox"
           className="switch"
-          checked={state === 'on'}
+          checked={on}
           disabled={busy || Boolean(note)}
           onChange={(e) => (e.target.checked ? enable() : disable())}
         />

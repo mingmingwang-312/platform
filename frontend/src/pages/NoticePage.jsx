@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
 import { AvatarStack } from '../components/Avatar.jsx'
+import KakaoSend from '../components/KakaoSend.jsx'
 import Comments from '../components/Comments.jsx'
 import { CopyIcon, MoreIcon, PinIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
@@ -97,6 +98,8 @@ export function NoticeBody({ post, setPost, group }) {
           <Poll post={post} onChange={setPost} />
         </section>
       )}
+
+      <KakaoSend key={post.id} post={post} />
 
       {group?.inviteCode && !post.archived && !group.ended && (
         <div className="pad-x">

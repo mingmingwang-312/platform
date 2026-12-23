@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
+import FeeFields, { emptyFee } from '../components/FeeFields.jsx'
 import { CloseIcon, PhotoIcon, PinIcon, PollIcon } from '../components/Icons.jsx'
 import MentionTextarea, { findTags } from '../components/MentionTextarea.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -42,6 +43,9 @@ export default function WritePage() {
   const [time, setTime] = useState('19:00')
   const [places, setPlaces] = useState([])
   const [attendance, setAttendance] = useState(true)
+  const [companions, setCompanions] = useState(false)
+  const [withFee, setWithFee] = useState(false)
+  const [fee, setFee] = useState(emptyFee)
   const [archivePrevious, setArchivePrevious] = useState(true)
   const [pinned, setPinned] = useState(true)
   const [notifyAll, setNotifyAll] = useState(true)
@@ -73,6 +77,11 @@ export default function WritePage() {
       setPlaces(p.places)
       setAttendance(!!p.attendance)
       setPinned(p.pinned)
+      setCompanions(!!p.attendance?.companionsAllowed)
+      if (p.fee) {
+        setWithFee(true)
+        setFee({ amount: String(p.fee.amount), bank: p.fee.bank ?? '', account: p.fee.account ?? '', holder: p.fee.holder ?? '', payLink: p.fee.payLink ?? '' })
+      }
     }).catch((e) => setError(e.message))
   }, [editId])
 
@@ -106,6 +115,10 @@ export default function WritePage() {
     if (type === 'POST' && !body.trim() && photos.length === 0 && !poll) return setError('내용이나 사진을 넣어 주세요.')
     if (type === 'NOTICE' && !title.trim()) return setError('공지 제목을 적어 주세요.')
     if (type === 'NOTICE' && withEvent && !date) return setError('일정 날짜를 골라 주세요.')
+    const checks = type === 'NOTICE' && withEvent && attendance
+    const feeBody = checks && withFee ? { ...fee, amount: Number(fee.amount) } : null
+    if (feeBody && !feeBody.amount) return setError('1인 회비를 적어 주세요.')
+    if (feeBody && !fee.account.trim() && !fee.payLink.trim()) return setError('회비를 받을 계좌번호를 적어 주세요.')
     if (poll && pollOptions.length < 2) return setError('투표 선택지를 두 개 이상 적어 주세요.')
     setBusy(true)
     try {
@@ -114,6 +127,7 @@ export default function WritePage() {
       if (editId) {
         await api.updatePost(editId, {
           title, body, eventAt, clearEvent: !eventAt, places: cleanPlaces, attendanceEnabled: attendance, pinned, notifyAll,
+          companionsAllowed: checks && companions, fee: feeBody, clearFee: !feeBody,
         })
         navigate(`/g/${gid}/notice/${editId}`, { replace: true })
         return
@@ -127,6 +141,8 @@ export default function WritePage() {
         eventAt,
         places: type === 'NOTICE' ? cleanPlaces : place ? [place] : [],
         attendanceEnabled: attendance,
+        companionsAllowed: checks && companions,
+        fee: feeBody,
         archivePrevious,
         pinned,
         notifyAll,
@@ -290,8 +306,15 @@ export default function WritePage() {
                   </div>
                   <label className="check">
                     <input type="checkbox" checked={attendance} onChange={(e) => setAttendance(e.target.checked)} />
-                    참석 체크 받기{group?.capacity ? ` (정원 ${group.capacity}명)` : ''}
+                    참석 체크 받기
                   </label>
+                  {attendance && (
+                    <>
+                      <label className="check"><input type="checkbox" checked={companions} onChange={(e) => setCompanions(e.target.checked)} />동반인 데려올 수 있어요</label>
+                      <label className="check"><input type="checkbox" checked={withFee} onChange={(e) => setWithFee(e.target.checked)} />회비 받기</label>
+                      {withFee && <FeeFields fee={fee} onChange={setFee} />}
+                    </>
+                  )}
                 </>
               )}
             </fieldset>

@@ -15,7 +15,12 @@ import com.moim.user.UserDto
 import com.moim.user.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.net.URI
 import java.time.Instant
+import java.time.LocalDate
+
+private const val MAX_COMPANIONS = 10
+private const val MAX_FEE = 1_000_000
 
 @Service
 class PostService(
@@ -25,6 +30,7 @@ class PostService(
     private val options: PollOptionRepository,
     private val votes: PollVoteRepository,
     private val attendances: AttendanceRepository,
+    private val companions: CompanionRepository,
     private val comments: CommentRepository,
     private val likes: PostLikeRepository,
     private val mentions: PostMentionRepository,
@@ -80,8 +86,10 @@ class PostService(
     @Transactional(readOnly = true)
     fun firstPlace(postId: Long): PostPlace? = places.findAllByPostIdOrderByOrd(postId).firstOrNull()
 
+    /** 참석 인원. 동반인도 센다. */
     @Transactional(readOnly = true)
-    fun goingCount(postId: Long): Long = attendances.countByPostIdAndStatus(postId, AttendanceStatus.GOING)
+    fun goingCount(postId: Long): Long =
+        attendances.countByPostIdAndStatus(postId, AttendanceStatus.GOING) + companions.countByPostId(postId)
 
     @Transactional(readOnly = true)
     fun myAttendance(postId: Long, userId: Long): AttendanceStatus? = attendances.findByPostIdAndUserId(postId, userId)?.status
@@ -134,7 +142,8 @@ class PostService(
                 attendanceEnabled = schedule && req.attendanceEnabled,
                 pinned = isNotice && req.pinned,
                 pollDeadline = if (pollOptions.isNotEmpty()) req.pollDeadline else null,
-            ),
+                companionsAllowed = schedule && req.attendanceEnabled && req.companionsAllowed,
+            ).also { if (it.attendanceEnabled) req.fee?.let { fee -> applyFee(it, fee) } },
         )
         images.saveAll(req.imageUrls.mapIndexed { i, url -> PostImage(post.id, url, i) })
         savePlaces(post.id, placeList)
@@ -171,6 +180,9 @@ class PostService(
             req.eventAt?.let { post.eventAt = it }
             req.attendanceEnabled?.let { post.attendanceEnabled = it && post.eventAt != null }
             req.pinned?.let { post.pinned = it }
+            req.companionsAllowed?.let { post.companionsAllowed = it }
+            if (req.clearFee) clearFee(post)
+            req.fee?.let { applyFee(post, it) }
             req.places?.let {
                 places.deleteAllByPostId(post.id)
                 places.flush()
@@ -187,7 +199,7 @@ class PostService(
 
     private fun noticeSnapshot(post: Post): List<Any?>? =
         if (post.type != PostType.NOTICE) null
-        else listOf(post.title, post.body, post.eventAt, places.findAllByPostIdOrderByOrd(post.id).map { listOf(it.label, it.name, it.address, it.time, it.memo) })
+        else listOf(post.title, post.body, post.eventAt, post.feeAmount, post.feeBank, post.feeAccount, post.feeHolder, post.feePayLink, places.findAllByPostIdOrderByOrd(post.id).map { listOf(it.label, it.name, it.address, it.time, it.memo) })
 
     @Transactional
     fun delete(postId: Long, userId: Long) {
@@ -205,6 +217,7 @@ class PostService(
         places.deleteAllByPostId(post.id)
         votes.deleteAllByPostId(post.id)
         options.deleteAllByPostId(post.id)
+        companions.deleteAllByPostId(post.id)
         attendances.deleteAllByPostId(post.id)
         comments.deleteAllByPostId(post.id)
         likes.deleteAllByPostId(post.id)
@@ -301,6 +314,13 @@ class PostService(
             val cap = group.capacity
             if (cap != null && goingCount(postId) >= cap) throw ConflictException("정원이 다 찼어요.")
         }
+        if (status == null && (existing?.feeConfirmedCount ?: 0) > 0) {
+            throw ConflictException("입금이 확인된 회비가 있어요. 못 오게 됐다면 '못 가요'를 눌러 주세요.")
+        }
+        if (status != AttendanceStatus.GOING) {
+            companions.deleteAllByPostIdAndUserId(postId, userId)
+            existing?.let { it.feeSentCount = it.feeConfirmedCount } // 확인된 회비 기록은 남긴다
+        }
         when {
             status == null -> existing?.let(attendances::delete)
             existing != null -> { existing.status = status; existing.updatedAt = Instant.now() }
@@ -324,21 +344,163 @@ class PostService(
     /** 모임을 나가면 아직 지나지 않은 일정의 참석 체크를 지운다. */
     @Transactional
     fun clearUpcomingAttendance(groupId: Long, userId: Long) {
-        currentSchedule(groupId)?.let { s -> attendances.findByPostIdAndUserId(s.id, userId)?.let(attendances::delete) }
+        currentSchedule(groupId)?.let { s ->
+            companions.deleteAllByPostIdAndUserId(s.id, userId)
+            attendances.findByPostIdAndUserId(s.id, userId)?.let(attendances::delete)
+        }
+    }
+
+    /** 같이 오는 사람을 바꾼다. 받지 않게 바뀐 뒤에도 빼는 것은 할 수 있다. */
+    @Transactional
+    fun setCompanions(postId: Long, userId: Long, names: List<String>): PostDto {
+        val post = find(postId)
+        val me = access.member(post.groupId, userId)
+        val group = access.group(post.groupId)
+        access.open(group)
+        if (!post.attendanceEnabled || post.archived) throw BadRequestException("참석 체크를 받지 않는 공지예요.")
+        if (attendances.findByPostIdAndUserId(postId, userId)?.status != AttendanceStatus.GOING) throw BadRequestException("먼저 참석해요를 눌러 주세요.")
+        val clean = names.map { it.trim() }.filter { it.isNotEmpty() }
+        if (clean.any { it.length > 20 }) throw BadRequestException("이름은 20자까지 쓸 수 있어요.")
+        if (clean.size > MAX_COMPANIONS) throw BadRequestException("같이 오는 사람은 ${MAX_COMPANIONS}명까지 적을 수 있어요.")
+        val added = clean.size - companions.findAllByPostIdAndUserIdOrderByOrd(postId, userId).size
+        if (added > 0) {
+            if (post.companionsAllowed != true) throw BadRequestException("동반인을 받지 않는 일정이에요.")
+            val cap = group.capacity
+            if (cap != null && goingCount(postId) + added > cap) throw ConflictException("남은 자리가 모자라요.")
+        }
+        companions.deleteAllByPostIdAndUserId(postId, userId)
+        companions.flush()
+        companions.saveAllAndFlush(clean.mapIndexed { i, name -> Companion(postId, userId, i, name) })
+        return toDto(post, group, me, access.membershipMap(post.groupId))
+    }
+
+    // ---------- 회비 ----------
+
+    /** 송금 완료를 누르거나 취소한다. 실제 입금 여부는 운영진이 확인한다. 일정이 지난 뒤에도 할 수 있다. */
+    @Transactional
+    fun setFeeSent(postId: Long, userId: Long, sent: Boolean): PostDto {
+        val post = find(postId)
+        val me = access.member(post.groupId, userId)
+        val a = goingWithFee(post, userId)
+        a.feeSentCount = if (sent) peopleOf(postId, userId) else a.feeConfirmedCount
+        return toDto(post, access.group(post.groupId), me, access.membershipMap(post.groupId))
+    }
+
+    /** 운영진이 입금을 확인하거나 확인을 되돌린다. */
+    @Transactional
+    fun confirmFee(postId: Long, userId: Long, memberId: Long, confirmed: Boolean): AttendanceListDto {
+        val post = find(postId)
+        access.manager(post.groupId, userId)
+        if (confirmed) {
+            goingWithFee(post, memberId).feeConfirmedCount = peopleOf(postId, memberId)
+        } else {
+            // 못 가게 된 사람의 입금 기록도 돌려준 뒤 지울 수 있다.
+            attendances.findByPostIdAndUserId(postId, memberId)?.let {
+                it.feeConfirmedCount = null
+                if (it.status != AttendanceStatus.GOING) it.feeSentCount = null
+            }
+        }
+        return attendanceList(postId, userId)
+    }
+
+    private fun goingWithFee(post: Post, userId: Long): Attendance {
+        if (post.feeAmount == null) throw BadRequestException("회비를 받지 않는 일정이에요.")
+        return attendances.findByPostIdAndUserId(post.id, userId)?.takeIf { it.status == AttendanceStatus.GOING }
+            ?: throw BadRequestException("참석하는 사람만 회비를 낼 수 있어요.")
+    }
+
+    private fun peopleOf(postId: Long, userId: Long) = 1 + companions.findAllByPostIdAndUserIdOrderByOrd(postId, userId).size
+
+    /** 못 가는 사람은 이미 확인된 회비가 있을 때만 보여 준다. */
+    private fun memberFee(post: Post, a: Attendance, companionCount: Int): MemberFeeDto? {
+        val fee = post.feeAmount?.toLong() ?: return null
+        val confirmed = a.feeConfirmedCount ?: 0
+        if (a.status != AttendanceStatus.GOING) return if (confirmed > 0) MemberFeeDto(confirmed, fee * confirmed, FeeStatus.CONFIRMED) else null
+        val people = 1 + companionCount
+        return when {
+            confirmed >= people -> MemberFeeDto(confirmed, fee * confirmed, FeeStatus.CONFIRMED)
+            (a.feeSentCount ?: 0) >= people -> MemberFeeDto(people - confirmed, fee * (people - confirmed), FeeStatus.SENT)
+            else -> MemberFeeDto(people - confirmed, fee * (people - confirmed), FeeStatus.WAITING)
+        }
+    }
+
+    private fun clearFee(post: Post) {
+        post.feeAmount = null
+        post.feeBank = null
+        post.feeAccount = null
+        post.feeHolder = null
+        post.feePayLink = null
+    }
+
+    private fun applyFee(post: Post, req: FeeRequest) {
+        if (!post.attendanceEnabled) throw BadRequestException("회비는 참석 체크를 받는 일정에만 넣을 수 있어요.")
+        if (req.amount !in 1..MAX_FEE) throw BadRequestException("1인 회비는 1원부터 100만 원까지 적을 수 있어요.")
+        fun clean(s: String?, max: Int) = s?.trim()?.take(max)?.takeIf(String::isNotEmpty)
+        val link = req.payLink?.trim()?.takeIf(String::isNotEmpty)
+        if (link != null && !isKakaoLink(link)) throw BadRequestException("카카오페이 송금 링크가 아니에요.")
+        val account = clean(req.account, 40)
+        if (account == null && link == null) throw BadRequestException("회비를 받을 계좌번호를 적어 주세요.")
+        post.feeAmount = req.amount
+        post.feeBank = clean(req.bank, 20)
+        post.feeAccount = account
+        post.feeHolder = clean(req.holder, 20)
+        post.feePayLink = link
+    }
+
+    /** 멤버를 다른 사이트로 보내지 않게 카카오 주소만 받는다. */
+    private fun isKakaoLink(link: String): Boolean {
+        if (link.length > 300) return false
+        val uri = runCatching { URI(link) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) && uri.userInfo == null &&
+            (host == "kakaopay.com" || host.endsWith(".kakaopay.com") || host.endsWith(".kakao.com") || host == "kko.to")
+    }
+
+    // ---------- 달력 ----------
+
+    /** 내 모임들의 일정 공지를 날짜순으로. 지난 일정도 보여 준다. */
+    @Transactional(readOnly = true)
+    fun calendar(userId: Long, from: LocalDate, to: LocalDate): List<CalendarEventDto> {
+        if (!to.isAfter(from) || from.plusDays(62).isBefore(to)) throw BadRequestException("기간이 올바르지 않아요.")
+        val groups = access.myGroups(userId).associateBy { it.id }
+        if (groups.isEmpty()) return emptyList()
+        return posts.findAllByGroupIdInAndTypeAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
+            groups.keys, PostType.NOTICE, from.atStartOfDay(), to.atStartOfDay(),
+        ).map { p ->
+            CalendarEventDto(
+                p.id, p.groupId, groups.getValue(p.groupId).name, p.title, p.eventAt!!, firstPlace(p.id)?.name,
+                p.attendanceEnabled, if (p.attendanceEnabled) goingCount(p.id) else 0, myAttendance(p.id, userId),
+            )
+        }
     }
 
     @Transactional(readOnly = true)
     fun attendanceList(postId: Long, userId: Long): AttendanceListDto {
         val post = find(postId)
-        access.member(post.groupId, userId)
+        val me = access.member(post.groupId, userId)
         val members = access.membershipMap(post.groupId)
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(UserDto.of(it, members[a.userId]), members.activeRole(a.userId), a.status) } }
+        val byOwner = companions.findAllByPostIdOrderByOrd(postId).groupBy { it.userId }
+        val dtos = all.mapNotNull { a ->
+            val user = userMap[a.userId] ?: return@mapNotNull null
+            val names = byOwner[a.userId].orEmpty().map(Companion::name)
+            AttendeeDto(
+                UserDto.of(user, members[a.userId]), members.activeRole(a.userId), a.status,
+                names.size,
+                if (me.canManage || a.userId == userId) names else emptyList(),
+                if (me.canManage) memberFee(post, a, names.size) else null,
+            )
+        }
+        val goingCount = goingCount(postId)
         return AttendanceListDto(
             dtos.filter { it.status == AttendanceStatus.GOING },
             dtos.filter { it.status == AttendanceStatus.NOT_GOING },
+            goingCount,
             access.group(post.groupId).capacity,
+            post.feeAmount?.takeIf { me.canManage }?.let { fee ->
+                FeeTotalDto(fee, all.sumOf { it.feeConfirmedCount ?: 0 } * fee.toLong(), goingCount * fee)
+            },
         )
     }
 
@@ -405,13 +567,20 @@ class PostService(
                 group.ended || p.pollDeadline?.isBefore(nowKst()) == true,
             )
         }
+        val mine = if (p.attendanceEnabled) attendances.findByPostIdAndUserId(p.id, me.userId) else null
+        val myCompanions = if (mine == null) emptyList() else companions.findAllByPostIdAndUserIdOrderByOrd(p.id, me.userId).map { it.name }
         val attendance = if (!p.attendanceEnabled) null else AttendanceSummaryDto(
-            attendances.countByPostIdAndStatus(p.id, AttendanceStatus.GOING),
+            goingCount(p.id),
             attendances.countByPostIdAndStatus(p.id, AttendanceStatus.NOT_GOING),
             group.capacity,
-            attendances.findByPostIdAndUserId(p.id, me.userId)?.status,
+            mine?.status,
             !p.archived && !group.ended,
+            p.companionsAllowed == true,
+            myCompanions,
         )
+        val fee = p.feeAmount?.takeIf { p.attendanceEnabled }?.let {
+            FeeDto(it, p.feeBank, p.feeAccount, p.feeHolder, p.feePayLink, mine?.let { a -> memberFee(p, a, myCompanions.size) })
+        }
         return PostDto(
             id = p.id,
             groupId = p.groupId,
@@ -424,6 +593,7 @@ class PostService(
             poll = poll,
             eventAt = p.eventAt,
             attendance = attendance,
+            fee = fee,
             pinned = p.pinned,
             archived = p.archived,
             likeCount = likes.countByPostId(p.id),

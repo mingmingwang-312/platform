@@ -6,10 +6,9 @@ import Comments from '../components/Comments.jsx'
 import { MoreIcon, PinIcon, CommentIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
 import Poll from '../components/Poll.jsx'
+import PostMenu from '../components/PostMenu.jsx'
 import { AuthorLine, LikeButton } from '../components/PostCard.jsx'
 import RichText from '../components/RichText.jsx'
-import Sheet, { SheetAction } from '../components/Sheet.jsx'
-import { useToast } from '../components/Toast.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { mapSearchUrl, timeAgo } from '../format.js'
 import { NoticeBody } from './NoticePage.jsx'
@@ -17,7 +16,6 @@ import { NoticeBody } from './NoticePage.jsx'
 export default function PostPage() {
   const { postId } = useParams()
   const navigate = useNavigate()
-  const toast = useToast()
   const [post, setPost] = useState(null)
   const [group, setGroup] = useState(null)
   const [error, setError] = useState('')
@@ -29,17 +27,6 @@ export default function PostPage() {
       api.group(p.groupId).then(setGroup).catch(() => {})
     }).catch((e) => setError(e.message))
   }, [postId])
-
-  const remove = async () => {
-    setMenu(false)
-    if (!confirm('글을 지울까요?')) return
-    try {
-      await api.deletePost(post.id)
-      navigate(`/g/${post.groupId}`, { replace: true })
-    } catch (e) {
-      toast(e.message)
-    }
-  }
 
   if (error) return <div className="page"><TopBar title="" /><div className="empty-page">{error}</div></div>
   if (!post) return <div className="page"><TopBar title="" /><div className="loading" /></div>
@@ -73,10 +60,7 @@ export default function PostPage() {
         <Comments postId={post.id} group={group} groupId={post.groupId} canWrite={!group?.ended} />
         {group && <Link to={`/g/${group.id}`} className="pad-x text-14 link">{group.name}(으)로 돌아가기</Link>}
       </main>
-      <Sheet open={menu} onClose={() => setMenu(false)} title="글">
-        {notice && <SheetAction onClick={() => navigate(`/g/${post.groupId}/write?edit=${post.id}`)}>수정</SheetAction>}
-        <SheetAction danger onClick={remove}>삭제</SheetAction>
-      </Sheet>
+      <PostMenu post={post} open={menu} onClose={() => setMenu(false)} onDeleted={() => navigate(`/g/${post.groupId}`, { replace: true })} />
     </div>
   )
 }

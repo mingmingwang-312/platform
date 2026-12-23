@@ -1,27 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
 import { AvatarStack } from '../components/Avatar.jsx'
 import KakaoSend from '../components/KakaoSend.jsx'
+import Companions from '../components/Companions.jsx'
+import FeeCard from '../components/FeeCard.jsx'
 import Comments from '../components/Comments.jsx'
 import { CopyIcon, MoreIcon, PinIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
 import Poll from '../components/Poll.jsx'
 import RichText from '../components/RichText.jsx'
-import Sheet, { SheetAction } from '../components/Sheet.jsx'
+import PostMenu from '../components/PostMenu.jsx'
+import { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { eventText, inviteUrl, mapSearchUrl, monthDay, roleLabel, shortDate } from '../format.js'
 
 export function NoticeBody({ post, setPost, group }) {
   const toast = useToast()
-  const [attendees, setAttendees] = useState([])
+  const { user: me } = useAuth()
+  const [going, setGoing] = useState([])
   const [busy, setBusy] = useState(false)
   const a = post.attendance
 
   useEffect(() => {
     if (!a) return
-    api.attendance(post.id).then((d) => setAttendees(d.going.map((x) => x.user))).catch(() => {})
+    api.attendance(post.id).then((d) => setGoing(d.going)).catch(() => {})
   }, [post.id, a?.going]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const attend = async (status) => {
@@ -40,6 +45,8 @@ export function NoticeBody({ post, setPost, group }) {
     if (await copyText(p.address || p.name)) toast('주소를 복사했어요.')
   }
 
+  const othersCompanions = going.filter((x) => x.user.id !== me?.id)
+    .flatMap((x) => (x.companions ?? []).map((name) => ({ owner: x.user, name })))
   const full = a?.capacity != null && a.going >= a.capacity && a.myStatus !== 'GOING'
   return (
     <>
@@ -73,7 +80,7 @@ export function NoticeBody({ post, setPost, group }) {
       {a && (
         <section className="attend-card" aria-label="참석 체크">
           <Link to={`/p/${post.id}/attendance`} className="row gap-8 attend-head">
-            <AvatarStack users={attendees} />
+            <AvatarStack users={going.map((x) => x.user)} />
             <span className="text-15 strong grow">참석 {a.going}{a.capacity ? ` / ${a.capacity}` : ''}명</span>
             <span className="text-13 green">명단 보기</span>
           </Link>
@@ -89,8 +96,11 @@ export function NoticeBody({ post, setPost, group }) {
           ) : (
             <p className="text-13 muted">{a.myStatus === 'GOING' ? '참석했어요' : a.myStatus === 'NOT_GOING' ? '불참했어요' : '참석 체크가 끝났어요'}</p>
           )}
+          <Companions post={post} setPost={setPost} others={othersCompanions} />
         </section>
       )}
+
+      {post.fee && <FeeCard post={post} setPost={setPost} manager={group?.myRole === 'OWNER' || group?.myRole === 'MANAGER'} />}
 
       {post.poll && (
         <section className="pad-x col gap-8">
@@ -165,12 +175,6 @@ export default function NoticePage() {
     setMenu(false)
     try { updateLocal(await api.updatePost(post.id, { pinned: !post.pinned })) } catch (e) { toast(e.message) }
   }
-  const remove = async () => {
-    setMenu(false)
-    if (!confirm('공지를 지울까요? 참석 체크와 댓글도 같이 지워져요.')) return
-    await api.deletePost(post.id).catch((e) => toast(e.message))
-    navigate(`/g/${gid}`, { replace: true })
-  }
 
   return (
     <div className="page">
@@ -199,11 +203,11 @@ export default function NoticePage() {
           <Link to={`/g/${gid}/notices/past`} className="pad-x text-14 link">지난 일정 보기</Link>
         </main>
       )}
-      <Sheet open={menu} onClose={() => setMenu(false)} title="공지">
-        <SheetAction onClick={() => navigate(`/g/${gid}/write?edit=${post.id}`)}>수정</SheetAction>
-        <SheetAction onClick={togglePin}>{post?.pinned ? '고정 해제' : '맨 위에 고정'}</SheetAction>
-        <SheetAction danger onClick={remove}>삭제</SheetAction>
-      </Sheet>
+      {post && (
+        <PostMenu post={post} open={menu} onClose={() => setMenu(false)} onDeleted={() => navigate(`/g/${gid}`, { replace: true })}>
+          <SheetAction onClick={togglePin}>{post.pinned ? '고정 해제' : '맨 위에 고정'}</SheetAction>
+        </PostMenu>
+      )}
     </div>
   )
 }

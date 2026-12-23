@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
+import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api")
@@ -81,6 +82,24 @@ class PostController(private val service: PostService, private val storage: Imag
     @PutMapping("/posts/{postId}/attendance")
     fun attend(@LoginUser userId: Long, @PathVariable postId: Long, @RequestBody req: AttendanceRequest) =
         service.setAttendance(postId, userId, req.status)
+
+    /** 내가 데려오는 사람 이름을 통째로 바꾼다. */
+    @PutMapping("/posts/{postId}/companions")
+    fun companions(@LoginUser userId: Long, @PathVariable postId: Long, @RequestBody req: CompanionsRequest) =
+        service.setCompanions(postId, userId, req.names)
+
+    @PutMapping("/posts/{postId}/fee")
+    fun feeSent(@LoginUser userId: Long, @PathVariable postId: Long, @RequestBody req: FeeSentRequest) =
+        service.setFeeSent(postId, userId, req.sent)
+
+    @PutMapping("/posts/{postId}/attendance/{memberId}/fee")
+    fun feeConfirm(@LoginUser userId: Long, @PathVariable postId: Long, @PathVariable memberId: Long, @RequestBody req: FeeConfirmRequest) =
+        service.confirmFee(postId, userId, memberId, req.confirmed)
+
+    /** 내 모임들의 일정. to는 포함하지 않는다. */
+    @GetMapping("/calendar")
+    fun calendar(@LoginUser userId: Long, @RequestParam from: LocalDate, @RequestParam to: LocalDate) =
+        service.calendar(userId, from, to)
 
     @GetMapping("/posts/{postId}/attendance")
     fun attendance(@LoginUser userId: Long, @PathVariable postId: Long) = service.attendanceList(postId, userId)

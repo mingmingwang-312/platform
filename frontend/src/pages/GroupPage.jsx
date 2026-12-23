@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import Drawer from '../components/Drawer.jsx'
 import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UserIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
 import PostCard from '../components/PostCard.jsx'
+import PostMenu from '../components/PostMenu.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
 import { inviteUrl, shortEvent } from '../format.js'
@@ -88,6 +89,8 @@ export default function GroupPage() {
   const [filter, setFilter] = useState('')
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [picked, setPicked] = useState(null) // 피드에서 메뉴를 연 글
+  const [postMenu, setPostMenu] = useState(false)
   const [error, setError] = useState('')
   const [unread, setUnread] = useState(0)
   const [scrolled, setScrolled] = useState(false)
@@ -119,6 +122,12 @@ export default function GroupPage() {
   }, [gid, filter])
 
   const updatePost = (p) => setPosts((list) => list.map((x) => (x.id === p.id ? p : x)))
+
+  const removed = (p) => {
+    setPicked(null)
+    setPosts((list) => list?.filter((x) => x.id !== p.id))
+    load() // 상단 공지 띠도 새로 맞춘다
+  }
 
   const copyInvite = async () => {
     if (await copyText(inviteUrl(group.inviteCode))) toast('초대 링크를 복사했어요. 단톡방에 붙여 넣으세요.')
@@ -202,7 +211,7 @@ export default function GroupPage() {
             {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
           </div>
         )}
-        {posts?.map((p, i) => <PostCard key={p.id} post={p} index={i} onChange={updatePost} />)}
+        {posts?.map((p, i) => <PostCard key={p.id} post={p} index={i} onChange={updatePost} onMenu={(post) => { setPicked(post); setPostMenu(true) }} />)}
       </main>
 
       <nav className="bottom-nav" aria-label="모임 메뉴">
@@ -220,6 +229,8 @@ export default function GroupPage() {
       </nav>
 
       <Drawer open={drawer} onClose={() => setDrawer(false)} currentId={gid} />
+
+      {picked && <PostMenu key={picked.id} post={picked} open={postMenu} onClose={() => setPostMenu(false)} onDeleted={removed} />}
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={group.name}>
         {!group.ended && <SheetAction icon={<LinkIcon />} onClick={() => { setMenu(false); setParams({ invite: '1' }) }}>초대 링크</SheetAction>}

@@ -34,6 +34,15 @@ class Post(
     @Column(nullable = false) var pinned: Boolean = false,
     @Column(nullable = false) var archived: Boolean = false,
     var pollDeadline: LocalDateTime? = null,
+    /** 멤버가 동반인을 적을 수 있는지. 이미 있던 공지는 null(받지 않음). */
+    var companionsAllowed: Boolean? = null,
+    /** 1인 회비(원). null이면 회비를 받지 않는다. */
+    var feeAmount: Int? = null,
+    @Column(length = 20) var feeBank: String? = null,
+    @Column(length = 40) var feeAccount: String? = null,
+    @Column(length = 20) var feeHolder: String? = null,
+    /** 카카오페이 송금 링크(QR에 들어 있는 주소). 없으면 화면에서 보내기 버튼을 숨긴다. */
+    @Column(length = 300) var feePayLink: String? = null,
     @Column(nullable = false) val createdAt: Instant = Instant.now(),
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
 ) {
@@ -91,6 +100,21 @@ class Attendance(
     @Column(nullable = false) val userId: Long,
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 10) var status: AttendanceStatus,
     @Column(nullable = false) var updatedAt: Instant = Instant.now(),
+    /** 본인이 송금했다고 한 인원 수(본인+동반인). 나중에 동반인이 늘면 늘어난 만큼만 더 내면 된다. */
+    var feeSentCount: Int? = null,
+    /** 운영진이 입금을 확인한 인원 수. */
+    var feeConfirmedCount: Int? = null,
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
+)
+
+/** 참석하는 멤버가 데려오는, 가입하지 않은 사람. 참석 인원과 정원에 같이 센다. */
+@Entity
+@Table(name = "attendance_companions")
+class Companion(
+    @Column(nullable = false) val postId: Long,
+    @Column(nullable = false) val userId: Long,
+    @Column(nullable = false) val ord: Int,
+    @Column(nullable = false, length = 20) val name: String,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
 )
 

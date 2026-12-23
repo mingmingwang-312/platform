@@ -97,6 +97,10 @@ export const api = {
   vote: (postId, optionId) => request('PUT', `/api/posts/${postId}/vote`, { optionId }),
   unvote: (postId) => request('DELETE', `/api/posts/${postId}/vote`),
   attend: (postId, status) => request('PUT', `/api/posts/${postId}/attendance`, { status }),
+  setCompanions: (postId, names) => request('PUT', `/api/posts/${postId}/companions`, { names }),
+  feeSent: (postId, sent) => request('PUT', `/api/posts/${postId}/fee`, { sent }),
+  confirmFee: (postId, userId, confirmed) => request('PUT', `/api/posts/${postId}/attendance/${userId}/fee`, { confirmed }),
+  calendar: (from, to) => request('GET', `/api/calendar${qs({ from, to })}`),
   attendance: (postId) => request('GET', `/api/posts/${postId}/attendance`),
 
   notifications: () => request('GET', '/api/notifications'),

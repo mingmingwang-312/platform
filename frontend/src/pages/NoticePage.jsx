@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
 import { AvatarStack } from '../components/Avatar.jsx'
 import KakaoSend from '../components/KakaoSend.jsx'
 import Companions from '../components/Companions.jsx'
@@ -18,13 +19,14 @@ import { eventText, inviteUrl, mapSearchUrl, monthDay, roleLabel, shortDate } fr
 
 export function NoticeBody({ post, setPost, group }) {
   const toast = useToast()
-  const [attendees, setAttendees] = useState([])
+  const { user: me } = useAuth()
+  const [going, setGoing] = useState([])
   const [busy, setBusy] = useState(false)
   const a = post.attendance
 
   useEffect(() => {
     if (!a) return
-    api.attendance(post.id).then((d) => setAttendees(d.going.map((x) => x.user))).catch(() => {})
+    api.attendance(post.id).then((d) => setGoing(d.going)).catch(() => {})
   }, [post.id, a?.going]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const attend = async (status) => {
@@ -43,6 +45,8 @@ export function NoticeBody({ post, setPost, group }) {
     if (await copyText(p.address || p.name)) toast('주소를 복사했어요.')
   }
 
+  const othersCompanions = going.filter((x) => x.user.id !== me?.id)
+    .flatMap((x) => (x.companions ?? []).map((name) => ({ owner: x.user, name })))
   const full = a?.capacity != null && a.going >= a.capacity && a.myStatus !== 'GOING'
   return (
     <>
@@ -76,7 +80,7 @@ export function NoticeBody({ post, setPost, group }) {
       {a && (
         <section className="attend-card" aria-label="참석 체크">
           <Link to={`/p/${post.id}/attendance`} className="row gap-8 attend-head">
-            <AvatarStack users={attendees} />
+            <AvatarStack users={going.map((x) => x.user)} />
             <span className="text-15 strong grow">참석 {a.going}{a.capacity ? ` / ${a.capacity}` : ''}명</span>
             <span className="text-13 green">명단 보기</span>
           </Link>
@@ -92,7 +96,7 @@ export function NoticeBody({ post, setPost, group }) {
           ) : (
             <p className="text-13 muted">{a.myStatus === 'GOING' ? '참석했어요' : a.myStatus === 'NOT_GOING' ? '불참했어요' : '참석 체크가 끝났어요'}</p>
           )}
-          {a.open && a.myStatus === 'GOING' && <Companions post={post} setPost={setPost} />}
+          <Companions post={post} setPost={setPost} others={othersCompanions} />
         </section>
       )}
 

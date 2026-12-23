@@ -9,13 +9,18 @@ export function CompanionAvatar({ name, size = 28 }) {
   return <span className="avatar companion-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-hidden="true">{[...name][0]}</span>
 }
 
-/** 참석 카드 아래: 내가 데려오는 사람 목록과 추가 버튼. */
-export default function Companions({ post, setPost }) {
+/**
+ * 참석 카드 아래의 동반인 목록. 내가 데려오는 사람은 빼거나 더할 수 있다.
+ * others([{ owner, name }])는 다른 멤버의 동반인으로, 서버가 방장·부방장에게만 보내고 보기만 한다.
+ */
+export default function Companions({ post, setPost, others }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [names, setNames] = useState([''])
   const [busy, setBusy] = useState(false)
-  const { myCompanions, companionsAllowed } = post.attendance
+  const { myCompanions, companionsAllowed, open: attendOpen, myStatus } = post.attendance
+  const canChange = attendOpen && myStatus === 'GOING'
+  const canAdd = canChange && companionsAllowed
 
   const save = async (next) => {
     setBusy(true)
@@ -36,7 +41,7 @@ export default function Companions({ post, setPost }) {
     if (added.length && await save([...myCompanions, ...added])) setOpen(false)
   }
 
-  if (!companionsAllowed && myCompanions.length === 0) return null
+  if (!canAdd && myCompanions.length === 0 && others.length === 0) return null
   const people = 1 + myCompanions.length + added.length
   return (
     <div className="companions">
@@ -45,11 +50,20 @@ export default function Companions({ post, setPost }) {
           <CompanionAvatar name={name} size={32} />
           <span className="text-15 grow ellipsis">{name}</span>
           <span className="text-13 muted">동반</span>
-          <button type="button" className="icon-btn muted" aria-label={`${name} 빼기`} disabled={busy}
-            onClick={() => save(myCompanions.filter((_, j) => j !== i))}><CloseIcon width={18} height={18} /></button>
+          {canChange && (
+            <button type="button" className="icon-btn muted" aria-label={`${name} 빼기`} disabled={busy}
+              onClick={() => save(myCompanions.filter((_, j) => j !== i))}><CloseIcon width={18} height={18} /></button>
+          )}
         </div>
       ))}
-      {companionsAllowed && (
+      {others.map(({ owner, name }, i) => (
+        <div key={`${owner.id}-${i}`} className="row gap-10 companion-other">
+          <CompanionAvatar name={name} size={32} />
+          <span className="text-15 grow ellipsis">{name}</span>
+          <span className="text-13 muted companion-of">{owner.name}님 동반</span>
+        </div>
+      ))}
+      {canAdd && (
         <button type="button" className="btn dashed full" onClick={() => { setNames(['']); setOpen(true) }}>
           <PlusIcon width={18} height={18} />같이 오는 사람 추가
         </button>

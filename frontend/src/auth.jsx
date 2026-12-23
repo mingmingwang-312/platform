@@ -82,12 +82,21 @@ export function AuthProvider({ children }) {
   const startKakao = useCallback(async (returnTo) => {
     const redirectUri = `${window.location.origin}/auth/kakao`
     sessionStorage.setItem('moim.returnTo', returnTo ?? window.location.pathname)
+    sessionStorage.removeItem('moim.kakaoFor')
     const { url } = await api.kakaoUrl(redirectUri)
     window.location.href = url
   }, [])
 
+  // 카카오톡 메시지 알림을 켤 때: 친구 목록·메시지 전송 동의를 추가로 받고 알림 화면으로 돌아온다.
+  const startKakaoMessage = useCallback(async () => {
+    const { url } = await api.kakaoMessageUrl(`${window.location.origin}/auth/kakao`)
+    sessionStorage.setItem('moim.returnTo', '/notifications')
+    sessionStorage.setItem('moim.kakaoFor', 'message')
+    window.location.href = url
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ user, setUser, ready, config, signIn, signOut, startKakao }}>
+    <AuthContext.Provider value={{ user, setUser, ready, config, signIn, signOut, startKakao, startKakaoMessage }}>
       {children}
     </AuthContext.Provider>
   )

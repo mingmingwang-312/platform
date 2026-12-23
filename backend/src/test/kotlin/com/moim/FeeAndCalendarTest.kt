@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.PATCH
 import org.springframework.http.HttpMethod.POST
@@ -18,7 +19,7 @@ import tools.jackson.databind.ObjectMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 회비(송금 완료 → 입금 확인), 동반인, 달력. */
+/** 회비(송금 완료 → 입금 확인), 동반인, 달력, 글 삭제. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -58,6 +59,15 @@ class FeeAndCalendarTest {
         assertEquals("다인", withFriend["attendance"]["myCompanions"][0].asString())
         assertEquals(50000, withFriend["fee"]["mine"]["amount"].asInt())
         assertEquals("WAITING", withFriend["fee"]["mine"]["status"].asString())
+
+        // 동반인은 방장과 데려오는 본인에게만 보인다. 참석 인원에는 모두에게 똑같이 들어간다
+        fun companionsSeenBy(token: String) = call(GET, "$p/attendance", token).let { list ->
+            assertEquals(4, list["goingCount"].asInt())
+            list["going"].single { it["user"]["id"].asLong() == subinId }["companions"].toList().map { it.asString() }
+        }
+        assertEquals(listOf("다인"), companionsSeenBy(subin))
+        assertEquals(listOf("다인"), companionsSeenBy(owner))
+        assertEquals(emptyList<String>(), companionsSeenBy(minjae))
 
         // 송금 완료 → 취소 → 다시 송금 완료
         assertEquals("SENT", call(PUT, "$p/fee", subin, """{"sent":true}""")["fee"]["mine"]["status"].asString())
@@ -120,5 +130,39 @@ class FeeAndCalendarTest {
             """{"amount":1000,"account":"1","payLink":"javascript:alert(1)"}""",
         ).forEach { call(POST, url, owner, notice(""","fee":$it"""), 400) }
         assertTrue(call(POST, url, owner, notice(""), 201)["fee"].isNull)
+    }
+
+    /** 방장·부방장은 모든 글을, 멤버는 자기 글만 삭제한다. */
+    @Test
+    fun deletePosts() {
+        val (owner, _) = guest("지훈")
+        val (manager, managerId) = guest("수빈")
+        val (minjae, _) = guest("민재")
+        val (haeun, _) = guest("하은")
+        val g = call(POST, "/api/groups", owner, """{"name":"삭제 모임"}""", 201)
+        val gid = g["id"].asLong()
+        listOf(manager, minjae, haeun).forEach { call(POST, "/api/invites/${g["inviteCode"].asString()}/join", it) }
+        call(PUT, "/api/groups/$gid/members/$managerId/role", owner, """{"role":"MANAGER"}""", 204)
+        fun write(token: String, body: String = """{"type":"POST","body":"안녕하세요"}""") =
+            "/api/posts/${call(POST, "/api/groups/$gid/posts", token, body, 201)["id"].asLong()}"
+
+        val mine = write(minjae)
+        assertTrue(call(GET, mine, minjae)["canEdit"].asBoolean())
+        assertTrue(!call(GET, mine, haeun)["canEdit"].asBoolean())
+        call(DELETE, mine, haeun, expect = 403)
+        call(DELETE, mine, minjae, expect = 204)
+        call(GET, mine, minjae, expect = 404)
+
+        call(DELETE, write(minjae), manager, expect = 204)
+        call(DELETE, write(owner), manager, expect = 204)
+
+        // 참석·동반인·회비·댓글이 달린 공지도 같이 지워진다
+        val notice = write(owner, notice(""","companionsAllowed":true$fee"""))
+        call(PUT, "$notice/attendance", minjae, """{"status":"GOING"}""")
+        call(PUT, "$notice/companions", minjae, """{"names":["다인"]}""")
+        call(POST, "$notice/comments", minjae, """{"body":"갈게요"}""", 201)
+        call(DELETE, notice, minjae, expect = 403)
+        call(DELETE, notice, owner, expect = 204)
+        assertEquals(0, call(GET, "/api/groups/$gid/posts", owner).size())
     }
 }

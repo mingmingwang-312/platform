@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api.js'
 import { eventText, roleLabel, timeAgo, shortDate } from '../format.js'
-import { CalendarIcon, CommentIcon, HeartIcon, PinIcon } from './Icons.jsx'
+import { CalendarIcon, CommentIcon, HeartIcon, MoreIcon, PinIcon } from './Icons.jsx'
 import ImageCarousel from './ImageCarousel.jsx'
 import Poll from './Poll.jsx'
 import { ProfileAvatar } from './ProfilePeek.jsx'
@@ -65,7 +65,7 @@ function useReveal() {
   return [ref, shown]
 }
 
-export default function PostCard({ post, onChange, index = 0 }) {
+export default function PostCard({ post, onChange, onMenu, index = 0 }) {
   const navigate = useNavigate()
   const [ref, shown] = useReveal()
   const notice = post.type === 'NOTICE'
@@ -89,6 +89,7 @@ export default function PostCard({ post, onChange, index = 0 }) {
       <div className="pad-x row gap-8">
         <div className="grow min0"><AuthorLine author={post.author} sub={sub} groupId={post.groupId} /></div>
         {notice && <span className="notice-tag">공지</span>}
+        {post.canEdit && <button className="icon-btn muted post-more" aria-label={notice ? '공지 메뉴' : '글 메뉴'} onClick={(e) => { e.stopPropagation(); onMenu(post) }}><MoreIcon /></button>}
       </div>
       {notice && (
         <div className="pad-x col gap-8">

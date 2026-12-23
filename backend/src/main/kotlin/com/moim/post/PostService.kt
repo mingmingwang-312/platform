@@ -482,12 +482,15 @@ class PostService(
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
         val byOwner = companions.findAllByPostIdOrderByOrd(postId).groupBy { it.userId }
-        val dtos = all.mapNotNull { a -> userMap[a.userId]?.let { AttendeeDto(
-                UserDto.of(it, members[a.userId]), members.activeRole(a.userId), a.status,
-                byOwner[a.userId].orEmpty().map(Companion::name),
-                if (me.canManage) memberFee(post, a, byOwner[a.userId].orEmpty().size) else null,
+        val dtos = all.mapNotNull { a ->
+            val user = userMap[a.userId] ?: return@mapNotNull null
+            val names = byOwner[a.userId].orEmpty().map(Companion::name)
+            AttendeeDto(
+                UserDto.of(user, members[a.userId]), members.activeRole(a.userId), a.status,
+                if (me.canManage || a.userId == userId) names else emptyList(),
+                if (me.canManage) memberFee(post, a, names.size) else null,
             )
-        } }
+        }
         val goingCount = goingCount(postId)
         return AttendanceListDto(
             dtos.filter { it.status == AttendanceStatus.GOING },

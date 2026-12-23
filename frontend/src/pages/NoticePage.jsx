@@ -10,7 +10,8 @@ import { CopyIcon, MoreIcon, PinIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
 import Poll from '../components/Poll.jsx'
 import RichText from '../components/RichText.jsx'
-import Sheet, { SheetAction } from '../components/Sheet.jsx'
+import PostMenu from '../components/PostMenu.jsx'
+import { SheetAction } from '../components/Sheet.jsx'
 import { copyText, useToast } from '../components/Toast.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { eventText, inviteUrl, mapSearchUrl, monthDay, roleLabel, shortDate } from '../format.js'
@@ -170,12 +171,6 @@ export default function NoticePage() {
     setMenu(false)
     try { updateLocal(await api.updatePost(post.id, { pinned: !post.pinned })) } catch (e) { toast(e.message) }
   }
-  const remove = async () => {
-    setMenu(false)
-    if (!confirm('공지를 지울까요? 참석 체크와 댓글도 같이 지워져요.')) return
-    await api.deletePost(post.id).catch((e) => toast(e.message))
-    navigate(`/g/${gid}`, { replace: true })
-  }
 
   return (
     <div className="page">
@@ -204,11 +199,11 @@ export default function NoticePage() {
           <Link to={`/g/${gid}/notices/past`} className="pad-x text-14 link">지난 일정 보기</Link>
         </main>
       )}
-      <Sheet open={menu} onClose={() => setMenu(false)} title="공지">
-        <SheetAction onClick={() => navigate(`/g/${gid}/write?edit=${post.id}`)}>수정</SheetAction>
-        <SheetAction onClick={togglePin}>{post?.pinned ? '고정 해제' : '맨 위에 고정'}</SheetAction>
-        <SheetAction danger onClick={remove}>삭제</SheetAction>
-      </Sheet>
+      {post && (
+        <PostMenu post={post} open={menu} onClose={() => setMenu(false)} onDeleted={() => navigate(`/g/${gid}`, { replace: true })}>
+          <SheetAction onClick={togglePin}>{post.pinned ? '고정 해제' : '맨 위에 고정'}</SheetAction>
+        </PostMenu>
+      )}
     </div>
   )
 }

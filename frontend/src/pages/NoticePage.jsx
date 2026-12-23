@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
 import { AvatarStack } from '../components/Avatar.jsx'
 import KakaoSend from '../components/KakaoSend.jsx'
+import Companions from '../components/Companions.jsx'
+import FeeCard from '../components/FeeCard.jsx'
 import Comments from '../components/Comments.jsx'
 import { CopyIcon, MoreIcon, PinIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
@@ -89,8 +91,11 @@ export function NoticeBody({ post, setPost, group }) {
           ) : (
             <p className="text-13 muted">{a.myStatus === 'GOING' ? '참석했어요' : a.myStatus === 'NOT_GOING' ? '불참했어요' : '참석 체크가 끝났어요'}</p>
           )}
+          {a.open && a.myStatus === 'GOING' && <Companions post={post} setPost={setPost} />}
         </section>
       )}
+
+      {post.fee && <FeeCard post={post} setPost={setPost} manager={group?.myRole === 'OWNER' || group?.myRole === 'MANAGER'} />}
 
       {post.poll && (
         <section className="pad-x col gap-8">

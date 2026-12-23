@@ -1,4 +1,4 @@
-const DAYS = ['일', '월', '화', '수', '목', '금', '토']
+export const DAYS = ['일', '월', '화', '수', '목', '금', '토']
 
 // 서버는 한국 시간 LocalDateTime("2026-12-21T19:00:00")을 준다.
 export const parseLocal = (s) => (s ? new Date(s.length === 16 ? `${s}:00` : s) : null)
@@ -49,6 +49,12 @@ export function timeAgo(iso) {
   const d = new Date(iso)
   return `${d.getMonth() + 1}월 ${d.getDate()}일`
 }
+
+/** 25000 → 25,000원 */
+export const won = (n) => `${Number(n).toLocaleString('ko-KR')}원`
+
+/** Date → 2026-12-21 */
+export const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export const roleLabel = (role) => ({ OWNER: '방장', MANAGER: '부방장' })[role] ?? ''
 

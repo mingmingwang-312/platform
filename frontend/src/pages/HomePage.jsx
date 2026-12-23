@@ -8,6 +8,7 @@ import Drawer from '../components/Drawer.jsx'
 import { PushBanner } from '../components/PushPrompt.jsx'
 import { RecoveryBanner } from '../components/Recovery.jsx'
 import GroupBadge from '../components/GroupBadge.jsx'
+import HomeCalendar from '../components/HomeCalendar.jsx'
 import { BellIcon, MenuIcon, PlusIcon } from '../components/Icons.jsx'
 import { APP_NAME } from '../config.js'
 import { LogoWordmark } from '../components/Logo.jsx'
@@ -58,12 +59,15 @@ export default function HomePage() {
   const [data, setData] = useState(null)
   const [unread, setUnread] = useState({ notifications: 0, messages: 0 })
   const [drawer, setDrawer] = useState(false)
+  const [view, setView] = useState(() => (localStorage.getItem('moim.homeView') === 'calendar' ? 'calendar' : 'list'))
+  const pickView = (v) => { setView(v); localStorage.setItem('moim.homeView', v) }
 
   useEffect(() => {
     api.myGroups().then(setData).catch(() => setData({ active: [], ended: [] }))
     api.unread().then(setUnread).catch(() => {})
   }, [])
 
+  const calendar = view === 'calendar' && data && data.active.length + data.ended.length > 0
   const hasUnread = unread.notifications + unread.messages > 0
   return (
     <div className="page bg-soft">
@@ -88,7 +92,14 @@ export default function HomePage() {
         {data?.active.length > 0 && user.guest && <RecoveryBanner />}
         {data?.active.length > 0 && <PushBanner />}
         <Link to="/new" className="btn primary big"><PlusIcon width={20} height={20} />새 모임 만들기</Link>
-        {data && (
+        {data && data.active.length + data.ended.length > 0 && (
+          <div className="segmented" role="group" aria-label="모임 보기 방식">
+            <button type="button" aria-pressed={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => pickView('list')}>목록</button>
+            <button type="button" aria-pressed={view === 'calendar'} className={view === 'calendar' ? 'on' : ''} onClick={() => pickView('calendar')}>달력</button>
+          </div>
+        )}
+        {calendar && <HomeCalendar groups={[...data.active, ...data.ended]} />}
+        {data && !calendar && (
           <section className="col gap-10">
             <h2 className="h2">진행 중인 모임</h2>
             {data.active.length === 0 && (
@@ -97,7 +108,7 @@ export default function HomePage() {
             {data.active.map((g) => <GroupCard key={g.id} g={g} />)}
           </section>
         )}
-        {data?.ended.length > 0 && (
+        {data?.ended.length > 0 && !calendar && (
           <section className="col gap-10">
             <div className="row between">
               <h2 className="h2">지난 모임</h2>

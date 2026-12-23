@@ -53,5 +53,9 @@ class Access(
     fun displayName(groupId: Long, userId: Long): String =
         memberships.findByGroupIdAndUserId(groupId, userId)?.nickname ?: user(userId).name
 
+    /** 내가 들어가 있는 모임들(끝난 모임 포함). */
+    fun myGroups(userId: Long): List<Group> =
+        groups.findAllById(memberships.findAllByUserIdAndStatusIn(userId, listOf(MemberStatus.ACTIVE)).map { it.groupId })
+
     fun managerIds(groupId: Long): List<Long> = activeMembers(groupId).filter { it.canManage }.map { it.userId }
 }

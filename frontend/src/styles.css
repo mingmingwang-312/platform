@@ -422,3 +422,42 @@ fieldset { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
 .field-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .profile-base { padding-top: 20px; border-top: 1px solid rgb(43 36 32 / 0.12); }
+
+/* 회비 */
+.fee-amount { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.fee-account { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--soft); }
+.fee-number { overflow-wrap: anywhere; }
+.btn.fee-copy { flex: none; }
+.attend-card p { word-break: keep-all; }
+.fee-main { min-height: 50px; font-size: 16px; }
+.fee-manage { min-height: 32px; display: inline-flex; align-items: center; align-self: center; }
+.fee-bank-row .field:first-child { width: 116px; flex: none; }
+.fee-progress { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.fee-progress div { height: 100%; border-radius: 999px; background: var(--aqua); transition: width .3s ease; }
+.btn.fee-check { flex: none; min-height: 40px; margin-right: 4px; gap: 4px; }
+.btn.fee-check.done { background: var(--pastel-aqua); border-color: var(--pastel-aqua); }
+
+/* 동반인 */
+.companions { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.companions .icon-btn { margin-right: -10px; }
+.companion-avatar { border-radius: 50%; background: var(--sky); }
+.companion-sum { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 15px; }
+.member-row.attendee { flex-direction: column; align-items: stretch; gap: 8px; justify-content: center; }
+.companion-row { padding-left: 46px; }
+.companion-of { flex: none; }
+
+/* 달력 */
+.calendar { padding: 8px 8px 12px; border-radius: 16px; background: var(--card); }
+.calendar h2 { text-align: center; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar-head { padding: 6px 0; text-align: center; font-size: 13px; color: var(--muted); }
+.calendar-day { height: 54px; padding-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.calendar-num { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.calendar-day:hover .calendar-num { background: var(--line-soft); }
+.calendar-day.today .calendar-num { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--terracotta); }
+.calendar-day.on .calendar-num { font-weight: 700; background: var(--peach); }
+.calendar-head.sun, .calendar-day.sun { color: #A33B2A; }
+.calendar-dots { height: 7px; display: flex; gap: 3px; }
+.calendar-dots span { width: 7px; height: 7px; border-radius: 50%; }
+.calendar-event { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border-radius: 16px; background: var(--card); }
+.calendar-bar { flex: none; align-self: stretch; width: 6px; border-radius: 3px; }

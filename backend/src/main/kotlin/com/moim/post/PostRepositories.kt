@@ -2,11 +2,15 @@ package com.moim.post
 
 import org.springframework.data.jpa.repository.JpaRepository
 import java.time.Instant
+import java.time.LocalDateTime
 
 interface PostRepository : JpaRepository<Post, Long> {
     fun findAllByGroupIdAndTypeInOrderByIdDesc(groupId: Long, types: Collection<PostType>): List<Post>
     fun findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId: Long, type: PostType, archived: Boolean): List<Post>
     fun findAllByGroupId(groupId: Long): List<Post>
+    fun findAllByGroupIdInAndTypeAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
+        groupIds: Collection<Long>, type: PostType, from: LocalDateTime, to: LocalDateTime,
+    ): List<Post>
     fun countByGroupIdAndCreatedAtAfterAndAuthorIdNot(groupId: Long, after: Instant, authorId: Long): Long
 }
 
@@ -37,6 +41,14 @@ interface AttendanceRepository : JpaRepository<Attendance, Long> {
     fun findByPostIdAndUserId(postId: Long, userId: Long): Attendance?
     fun countByPostIdAndStatus(postId: Long, status: AttendanceStatus): Long
     fun deleteAllByPostId(postId: Long)
+}
+
+interface CompanionRepository : JpaRepository<Companion, Long> {
+    fun findAllByPostIdOrderByOrd(postId: Long): List<Companion>
+    fun findAllByPostIdAndUserIdOrderByOrd(postId: Long, userId: Long): List<Companion>
+    fun countByPostId(postId: Long): Long
+    fun deleteAllByPostId(postId: Long)
+    fun deleteAllByPostIdAndUserId(postId: Long, userId: Long)
 }
 
 interface CommentRepository : JpaRepository<Comment, Long> {

@@ -94,13 +94,15 @@ class KakaoMessageService(
         val link = links.findById(senderId).orElse(null)?.takeIf { !it.expired } ?: return
         val on = links.findAllById(receiverIds).map { it.userId }
         val kakaoIds = users.findAllById(on).mapNotNull { it.kakaoId }.toSet()
-        if (kakaoIds.isEmpty()) return
+        if (kakaoIds.isEmpty()) return remember(link) { it.lastError = NOBODY_ON }
         val body = "[$title]\n$text".let { if (it.length > MAX_TEXT) it.take(MAX_TEXT - 1) + "…" else it }
         val url = properties.siteUrl.trimEnd('/') + path
         var error: Int? = null
         var failed = false
+        var noFriends = false
         try {
             val uuids = withToken(link) { kakao.friends(it) }.filter { it.id in kakaoIds }.map { it.uuid }
+            noFriends = uuids.isEmpty()
             for (chunk in uuids.chunked(KakaoClient.MAX_RECEIVERS)) {
                 // 한 묶음이 실패해도(상대가 메시지를 막은 경우 등) 나머지는 보낸다.
                 try {
@@ -118,7 +120,13 @@ class KakaoMessageService(
             error = e.code
             log.warn("카카오 친구 목록 실패 {} {}: {}", e.status, e.code, e.message)
         }
-        remember(link) { it.lastError = if (failed) explain(error) else null }
+        remember(link) {
+            it.lastError = when {
+                failed -> explain(error)
+                noFriends -> NO_FRIENDS
+                else -> null
+            }
+        }
     }
 
     /** 액세스 토큰이 만료됐으면 갱신해서 [block]을 실행한다. 갱신도 안 되면 다시 연결이 필요한 상태로 표시한다. */
@@ -172,6 +180,8 @@ class KakaoMessageService(
     companion object {
         val SCOPES = listOf("friends", "talk_message")
         private const val MAX_TEXT = 200
+        private const val NOBODY_ON = "받는 사람 중에 카카오톡 메시지를 켠 사람이 없어서 보내지 않았어요."
+        private const val NO_FRIENDS = "받는 사람이 내 카톡 친구 목록에서 확인되지 않아 보내지 못했어요. 서로 카톡 친구인지, 앱 멤버 초대를 수락했는지 확인해 주세요."
 
         /** 사용자가 카카오에서 동의를 철회했을 때의 오류 코드. */
         private const val NO_CONSENT = -402

@@ -216,6 +216,20 @@ class KakaoMessageTest {
     }
 
     @Test
+    fun explainsWhyNothingWasSent() {
+        val owner = login(41)
+        val member = login(42)
+        val gid = group(owner, member)
+        turnOn(owner, "41")
+        notice(gid, owner)
+        waitUntil("켠 사람 없음 안내") { status(owner)["lastError"].asString("").contains("켠 사람이 없어서") }
+        turnOn(member, "42")
+        notice(gid, owner)
+        waitUntil("친구 아님 안내") { status(owner)["lastError"].asString("").contains("카톡 친구") }
+        assertEquals(0, sent.size)
+    }
+
+    @Test
     fun remembersQuotaError() {
         val owner = login(31)
         val friend = login(32)

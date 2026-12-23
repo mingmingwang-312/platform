@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
+import IconPicker from '../components/IconPicker.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { useToast } from '../components/Toast.jsx'
 
@@ -11,13 +12,14 @@ export default function CreateGroupPage({ edit = false }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [f, setF] = useState(blank)
+  const [icon, setIcon] = useState({ icon: '', file: null })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }); setError('') }
 
   useEffect(() => {
     if (!edit) return
-    api.group(id).then((g) => setF({
+    api.group(id).then((g) => { setIcon({ icon: g.icon ?? '', file: null }); setF({
       name: g.name,
       intro: g.intro ?? '',
       capOn: g.capacity != null,
@@ -26,7 +28,7 @@ export default function CreateGroupPage({ edit = false }) {
       endDate: g.autoEndAt?.slice(0, 10) ?? '',
       endTime: g.autoEndAt?.slice(11, 16) ?? '23:59',
       approval: g.approvalRequired,
-    })).catch((e) => toast(e.message))
+    }) }).catch((e) => toast(e.message))
   }, [edit, id, toast])
 
   const submit = async (e) => {
@@ -44,6 +46,7 @@ export default function CreateGroupPage({ edit = false }) {
     }
     setBusy(true)
     try {
+      body.icon = icon.file ? (await api.upload([icon.file])).urls[0] : icon.icon
       if (edit) {
         await api.updateGroup(id, body)
         toast('모임 설정을 저장했어요.')
@@ -70,6 +73,7 @@ export default function CreateGroupPage({ edit = false }) {
           <span className="field-label">소개 <span className="muted normal">(선택)</span></span>
           <textarea rows={3} value={f.intro} onChange={set('intro')} maxLength={500} placeholder="어떤 모임인지 적어 주세요" />
         </label>
+        <IconPicker name={f.name} value={icon} onChange={(v) => { setIcon(v); setError('') }} />
         <fieldset className="settings">
           <legend className="field-label">모임 설정</legend>
           <div className="setting">

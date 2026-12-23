@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 공지·태그 카카오톡 메시지. 카카오 서버 대신 가짜 서버를 띄워 실제 HTTP 요청까지 확인한다. */
+/** 글을 카톡 친구에게 골라 보내기. 카카오 서버 대신 가짜 서버를 띄워 실제 HTTP 요청까지 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -141,44 +141,59 @@ class KakaoMessageTest {
     private fun notice(gid: Long, token: String, title: String = "토요일 7시") =
         call(HttpMethod.POST, "/api/groups/$gid/posts", token, """{"type":"NOTICE","title":"$title","body":"","notifyAll":true}""", 201)["id"].asLong()
 
-    private fun waitUntil(what: String, check: () -> Boolean) {
-        val end = System.currentTimeMillis() + 5000
-        while (!check()) {
-            assertTrue(System.currentTimeMillis() < end, "기다렸지만 안 됨: $what")
-            Thread.sleep(20)
-        }
-    }
+    private fun userId(token: String) = call(HttpMethod.GET, "/api/me", token)["id"].asLong()
+
+    private fun sendPost(token: String, postId: Long, vararg to: Long, expect: Int = 200) =
+        call(HttpMethod.POST, "/api/posts/$postId/kakao", token, """{"userIds":[${to.joinToString(",")}]}""", expect)
 
     @Test
-    fun noticeAndMentionGoOnlyToFriendsWhoTurnedItOn() {
+    fun authorPicksFriendsToSend() {
         val owner = login(1)
         val friend = login(2)      // 카톡 친구, 켬
         val off = login(3)         // 카톡 친구, 안 켬
         val stranger = login(4)    // 카톡 친구 아님, 켬
+        val outsider = login(5)    // 카톡 친구, 켬, 모임 밖
         val gid = group(owner, friend, off, stranger)
-        friends[1] = listOf(2, 3)
-        turnOn(owner, "1"); turnOn(friend, "2"); turnOn(stranger, "4")
+        friends[1] = listOf(2, 3, 5)
+        listOf(owner to "1", friend to "2", stranger to "4", outsider to "5").forEach { (t, c) -> turnOn(t, c) }
 
-        assertEquals(listOf("카카오2"), call(HttpMethod.GET, "/api/kakao-message/friends", owner).toList().map { it["name"].asString() })
+        val nid = call(HttpMethod.POST, "/api/groups/$gid/posts", owner,
+            """{"type":"NOTICE","title":"토요일 7시","body":"","eventAt":"2099-12-26T19:00","notifyAll":true}""", 201)["id"].asLong()
+        // 자동으로는 가지 않는다
+        Thread.sleep(200)
+        assertEquals(0, sent.size)
 
-        val nid = notice(gid, owner)
-        waitUntil("공지 메시지") { sent.size == 1 }
+        val list = call(HttpMethod.GET, "/api/posts/$nid/kakao", owner).toList()
+        assertEquals(listOf(userId(friend)), list.map { it["user"]["id"].asLong() })
+        sendPost(owner, nid, expect = 400)
+        sendPost(owner, nid, userId(outsider), expect = 400)
+        sendPost(owner, nid, userId(stranger), userId(off), expect = 400)
+        sendPost(friend, nid, userId(owner), expect = 403) // 남이 쓴 공지
+        assertEquals(0, sent.size)
+
+        val result = sendPost(owner, nid, userId(friend), userId(stranger))
+        assertEquals(1, result["sent"].asInt())
         assertEquals("at-1", sent[0].from)
         assertEquals("""["u2"]""", sent[0].uuids)
         val template = objectMapper.readTree(sent[0].template)
-        assertEquals("[볼링 모임]\n새 공지: 토요일 7시", template["text"].asString())
+        assertEquals("[볼링 모임]\n공지: 토요일 7시\n일정: 12월 26일(토) 오후 7:00", template["text"].asString())
         assertEquals("https://site.test/g/$gid/notice/$nid", template["link"]["mobile_web_url"].asString())
+    }
 
-        call(HttpMethod.POST, "/api/posts/$nid/comments", owner, """{"body":"@카카오2 올 거지?"}""", 201)
-        waitUntil("태그 메시지") { sent.size == 2 }
-        assertTrue("태그했어요" in sent[1].template)
-
-        // 받는 사람이 끄면 더는 가지 않는다
-        call(HttpMethod.DELETE, "/api/kakao-message", friend, expect = 204)
-        assertFalse(status(friend)["on"].asBoolean())
-        notice(gid, owner)
-        Thread.sleep(300)
-        assertEquals(2, sent.size)
+    @Test
+    fun mentionedFriendsComeFirst() {
+        val owner = login(61)
+        val a = login(62)
+        val b = login(63)
+        val gid = group(owner, a, b)
+        friends[61] = listOf(62, 63)
+        turnOn(owner, "61"); turnOn(a, "62"); turnOn(b, "63")
+        val pid = call(HttpMethod.POST, "/api/groups/$gid/posts", owner, """{"body":"@카카오63 올 거지?"}""", 201)["id"].asLong()
+        val list = call(HttpMethod.GET, "/api/posts/$pid/kakao", owner).toList()
+        assertEquals(listOf("카카오63" to true, "카카오62" to false), list.map { it["user"]["name"].asString() to it["mentioned"].asBoolean() })
+        assertEquals(2, sendPost(owner, pid, userId(a), userId(b))["sent"].asInt())
+        assertTrue("태그했어요: @카카오63" in sent.first { "u63" in it.uuids }.template)
+        assertTrue("새 글: " in sent.first { "u62" in it.uuids }.template)
     }
 
     @Test
@@ -199,65 +214,31 @@ class KakaoMessageTest {
         val gid = group(owner, friend)
         friends[21] = listOf(22)
         turnOn(owner, "21"); turnOn(friend, "22")
+        val nid = notice(gid, owner)
 
         // 시간이 지나 만료된 토큰은 미리 갱신
         links.findAll().first { it.accessToken == "at-21" }.let { it.accessExpiresAt = Instant.now(); links.save(it) }
-        notice(gid, owner)
-        waitUntil("갱신 뒤 전송") { sent.size == 1 }
+        sendPost(owner, nid, userId(friend))
         assertEquals("new-21", sent[0].from)
 
         // 갱신까지 거절되면 다시 연결해 달라고 표시
         expiredTokens += "new-21"
         refreshStatus = 400
-        notice(gid, owner)
-        waitUntil("다시 연결 필요") { status(owner)["expired"].asBoolean() }
+        sendPost(owner, nid, userId(friend), expect = 400)
+        assertTrue(status(owner)["expired"].asBoolean())
         turnOn(owner, "21")
         assertFalse(status(owner)["expired"].asBoolean())
     }
 
     @Test
-    fun explainsWhyNothingWasSent() {
-        val owner = login(41)
-        val member = login(42)
-        val gid = group(owner, member)
-        turnOn(owner, "41")
-        notice(gid, owner)
-        waitUntil("켠 사람 없음 안내") { status(owner)["lastError"].asString("").contains("켠 사람이 없어서") }
-        turnOn(member, "42")
-        notice(gid, owner)
-        waitUntil("친구 아님 안내") { status(owner)["lastError"].asString("").contains("카톡 친구") }
-        assertEquals(0, sent.size)
-    }
-
-    @Test
-    fun testMessageTellsResultRightAway() {
-        val owner = login(51)
-        val friend = login(52)
-        val friendId = call(HttpMethod.GET, "/api/me", friend)["id"].asLong()
-        turnOn(owner, "51"); turnOn(friend, "52")
-        val body = """{"userId":$friendId}"""
-        call(HttpMethod.POST, "/api/kakao-message/test", owner, body, 400) // 카톡 친구가 아님
-        friends[51] = listOf(52)
-        val ok = call(HttpMethod.POST, "/api/kakao-message/test", owner, body)
-        assertEquals(1, ok["lastSentCount"].asInt())
-        assertFalse(ok["lastSentAt"].isNull)
-        assertEquals(1, sent.size)
-        sendError = -999
-        assertTrue("-999" in call(HttpMethod.POST, "/api/kakao-message/test", owner, body, 400)["message"].asString())
-    }
-
-    @Test
-    fun remembersQuotaError() {
+    fun tellsWhyItFailed() {
         val owner = login(31)
         val friend = login(32)
         val gid = group(owner, friend)
         friends[31] = listOf(32)
         turnOn(owner, "31"); turnOn(friend, "32")
+        val nid = notice(gid, owner)
         sendError = -532
-        notice(gid, owner)
-        waitUntil("한도 안내") { status(owner)["lastError"].asString("").contains("다 썼어요") }
-        sendError = null
-        notice(gid, owner)
-        waitUntil("안내 지움") { status(owner)["lastError"].isNull }
+        assertTrue("다 썼어요" in sendPost(owner, nid, userId(friend), expect = 400)["message"].asString())
     }
 }

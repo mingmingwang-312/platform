@@ -4,7 +4,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { CloseIcon, PhotoIcon, PinIcon, PollIcon } from '../components/Icons.jsx'
-import MentionTextarea from '../components/MentionTextarea.jsx'
+import MentionTextarea, { findTags } from '../components/MentionTextarea.jsx'
 import Sheet from '../components/Sheet.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { shortDate } from '../format.js'
@@ -49,11 +49,13 @@ export default function WritePage() {
   // 투표
   const [options, setOptions] = useState(['', ''])
   const [deadline, setDeadline] = useState('')
+  const [kakaoOn, setKakaoOn] = useState(false) // 켜 뒀으면 글을 올린 뒤 카톡 보낼 친구를 고르게 한다
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     api.group(gid).then(setGroup).catch((e) => setError(e.message))
+    api.kakaoMessage().then((s) => setKakaoOn(s.available && s.on)).catch(() => {})
     api.members(gid).then((d) => setMembers(d.members)).catch(() => {})
   }, [gid])
 
@@ -131,7 +133,9 @@ export default function WritePage() {
         pollOptions: poll ? pollOptions : [],
         pollDeadline: deadline ? `${deadline}T23:59` : null,
       })
-      navigate(type === 'NOTICE' ? `/g/${gid}/notice/${created.id}` : `/g/${gid}`, { replace: true })
+      const tagged = findTags(body, members, user.id).some((t) => t.tag)
+      if (type === 'NOTICE') navigate(`/g/${gid}/notice/${created.id}${kakaoOn ? '?kakao=1' : ''}`, { replace: true })
+      else navigate(kakaoOn && tagged ? `/p/${created.id}?kakao=1` : `/g/${gid}`, { replace: true })
     } catch (e) {
       setError(e.message)
       setBusy(false)

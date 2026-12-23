@@ -20,8 +20,8 @@ export default function KakaoCallbackPage() {
     sessionStorage.removeItem('moim.kakaoFor')
     if (forMessage) {
       const turnOn = code
-        ? api.kakaoMessageOn(code, `${window.location.origin}/auth/kakao`).then(() => '카카오톡 메시지 알림을 켰어요.')
-        : Promise.resolve('카카오톡 메시지 알림을 켜지 않았어요.')
+        ? api.kakaoMessageOn(code, `${window.location.origin}/auth/kakao`).then(() => '카카오톡 메시지를 켰어요.')
+        : Promise.resolve('카카오톡 메시지를 켜지 않았어요.')
       turnOn.catch((e) => e.message).then((message) => {
         navigate(returnTo, { replace: true })
         toast(message)

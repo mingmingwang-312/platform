@@ -218,8 +218,16 @@ fieldset { min-width: 0; }
 .drawer-item.add { min-height: 48px; color: var(--green-ink); font-weight: 700; }
 .drawer-item.past { min-height: 44px; color: var(--muted); font-size: 14px; justify-content: space-between; }
 .drawer-item.past.link { color: var(--green-ink); }
-.group-badge { width: 36px; height: 36px; flex: none; border-radius: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.group-badge.dashed { border: 1.5px dashed var(--coral); }
+.group-badge { width: 36px; height: 36px; flex: none; object-fit: cover; background: var(--pastel-aqua); color: var(--text); line-height: 1; border-radius: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.group-badge.current { background: var(--peach); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.icon-choice { height: 44px; border-radius: 10px; font-size: 24px; line-height: 1; }
+.icon-choice:hover { background: var(--line-soft); }
+.icon-choice.on { background: var(--pastel-aqua); box-shadow: inset 0 0 0 2px var(--coral); }
+.friend-list { max-height: 45vh; overflow-y: auto; }
+.friend-row { min-height: 52px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.friend-row + .friend-row { border-top: 1px solid var(--line-soft); }
+.group-badge.dashed { background: none; border: 1.5px dashed var(--coral); }
 .drawer-foot { padding: 12px 16px 20px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .drawer-foot-item { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; padding: 8px 0 calc(16px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; animation: sheet-up 0.18s ease-out; }
@@ -243,7 +251,8 @@ fieldset { min-width: 0; }
 .group-head .icon-btn:hover { background: rgb(255 255 255 / 0.5); }
 .group-head .dot { top: 10px; right: 11px; width: 7px; height: 7px; background: var(--coral); }
 .ended-bar { padding: 10px 16px; background: rgb(255 255 255 / 0.5); font-size: 13px; color: var(--text); }
-.notice-bar { height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 12px; background: rgb(255 255 255 / 0.6); border-top: 1px solid rgb(255 255 255 / 0.9); border-bottom: 1px solid rgb(255 255 255 / 0.9); }
+.notice-text { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.notice-bar { height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 12px; background: rgb(255 255 255 / 0.6); border-top: 1px solid rgb(255 255 255 / 0.9); border-bottom: 1px solid rgb(255 255 255 / 0.9); }
 .notice-bar svg, .notice-ink { flex: none; color: var(--notice-ink); }
 .notice-bar.empty { color: var(--notice-ink); }
 .notice-tag { flex: none; font-size: 12px; font-weight: 700; color: var(--notice-ink); }
@@ -337,6 +346,14 @@ fieldset { min-width: 0; }
 
 /* 글쓰기 */
 .mention-box { position: relative; }
+/* 입력창 뒤에 같은 글자를 겹쳐 태그에만 색을 입힌다. 두 층의 글자 자리가 똑같아야 하므로 굵기는 바꾸지 않고 그림자로 굵어 보이게 한다. */
+.mention-input { position: relative; }
+.mention-input textarea { display: block; position: relative; background: transparent; color: transparent; caret-color: var(--text); scrollbar-width: none; }
+.mention-input textarea::-webkit-scrollbar { display: none; }
+.mention-input textarea::placeholder { color: #757575; }
+.mention-input textarea::selection { color: transparent; background: rgb(133 206 209 / 0.45); }
+.mention-mirror { position: absolute; inset: 0; overflow: hidden; padding: 12px 14px; border: 1px solid transparent; border-radius: 10px; background: #fff; font-size: 15px; font-weight: 400; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; }
+.mention-mirror .mention { font-weight: inherit; text-shadow: 0.4px 0 currentColor, -0.2px 0 currentColor; }
 .mention-list { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 4px 16px rgb(43 36 32 / 0.1); }
 .mention-option { width: 100%; min-height: 48px; padding: 0 12px; display: flex; align-items: center; gap: 10px; font-size: 15px; text-align: left; }
 .mention-option[aria-selected=true], .mention-option:hover { background: var(--green-soft); }

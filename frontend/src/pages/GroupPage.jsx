@@ -60,13 +60,13 @@ function NoticeTicker({ gid, notices }) {
       <span className="notice-window">
         {fade ? (
           <span key={step} className="notice-slide notice-fade">
-            <span className="ellipsis text-14 medium">{noticeLine(current)}</span>
+            <span className="ellipsis notice-text">{noticeLine(current)}</span>
           </span>
         ) : (
           <span className={`notice-track ${animate ? '' : 'no-anim'}`} style={{ transform: `translateX(-${step * 100}%)` }} onTransitionEnd={onEnd}>
             {[...notices, notices[0]].map((n, i) => (
               <span key={`${n.id}-${i}`} className="notice-slide" aria-hidden={i !== step}>
-                <span className="ellipsis text-14 medium">{noticeLine(n)}</span>
+                <span className="ellipsis notice-text">{noticeLine(n)}</span>
               </span>
             ))}
           </span>
@@ -182,7 +182,7 @@ export default function GroupPage() {
         ) : (
           <Link to={`/g/${gid}/notice`} className="notice-bar empty">
             <span className="notice-tag"><MegaphoneIcon width={16} height={16} />공지</span>
-            <span className="grow text-14">아직 공지가 없어요</span>
+            <span className="grow text-14">진행 중인 공지가 없어요</span>
           </Link>
         )}
 

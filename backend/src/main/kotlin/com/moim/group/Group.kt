@@ -41,6 +41,10 @@ class Group(
 
     var endedAt: Instant? = null,
 
+    /** 모임 아이콘. 이모지 하나 또는 올린 사진 주소(/uploads/...). null이면 이름 첫 글자를 보여 준다. */
+    @Column(length = 200)
+    var icon: String? = null,
+
     @Column(nullable = false)
     val createdAt: Instant = Instant.now(),
 

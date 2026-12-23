@@ -3,7 +3,6 @@ package com.moim.notify
 import com.moim.common.BadRequestException
 import com.moim.group.Access
 import com.moim.group.GroupRepository
-import com.moim.kakao.KakaoMessageService
 import com.moim.push.PushMessage
 import com.moim.push.PushService
 import com.moim.user.UserDto
@@ -45,10 +44,9 @@ class NotifyService(
     private val groups: GroupRepository,
     private val access: Access,
     private val push: PushService,
-    private val kakaoMessage: KakaoMessageService,
 ) {
     /**
-     * 앱 안 알림을 남긴다. 공지·태그(답글 포함) 알림은 휴대폰 알림(웹 푸시)과 카카오톡 메시지로도 보낸다.
+     * 앱 안 알림을 남긴다. 공지·태그(답글 포함) 알림은 휴대폰 알림(웹 푸시)으로도 보낸다.
      */
     @Transactional
     fun notify(
@@ -71,7 +69,6 @@ class NotifyService(
             }
             val groupName = groups.findById(groupId).orElse(null)?.name ?: "Gruping"
             push.send(targets, PushMessage(groupName, text, url, postId?.let { "post-$it" }))
-            if (actorId != null) kakaoMessage.send(actorId, targets, groupName, text, url)
         }
     }
 

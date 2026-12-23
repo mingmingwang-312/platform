@@ -109,7 +109,9 @@ export const api = {
   kakaoMessageOn: (code, redirectUri) => request('POST', '/api/kakao-message', { code, redirectUri }),
   kakaoMessageOff: () => request('DELETE', '/api/kakao-message'),
   kakaoMessageFriends: () => request('GET', '/api/kakao-message/friends'),
-  kakaoMessageTest: (userId) => request('POST', '/api/kakao-message/test', { userId }),
+
+  kakaoFriends: (postId) => request('GET', `/api/posts/${postId}/kakao`),
+  kakaoSend: (postId, userIds) => request('POST', `/api/posts/${postId}/kakao`, { userIds }),
 
   pushKey: () => request('GET', '/api/push/key'),
   pushSubscribe: (sub) => request('POST', '/api/push/subscribe', { endpoint: sub.endpoint, keys: sub.keys }),

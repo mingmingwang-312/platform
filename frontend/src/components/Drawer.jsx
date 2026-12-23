@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { shortDate } from '../format.js'
 import Avatar from './Avatar.jsx'
+import GroupBadge from './GroupBadge.jsx'
 import { BellIcon, CloseIcon, MailIcon, PlusIcon } from './Icons.jsx'
 
 export default function Drawer({ open, onClose, currentId }) {
@@ -45,9 +46,7 @@ export default function Drawer({ open, onClose, currentId }) {
             {active.map((g) => (
               <Link key={g.id} to={g.myStatus === 'PENDING' ? '/' : `/g/${g.id}`} onClick={onClose}
                 className={`drawer-item ${g.id === currentId ? 'current' : ''}`}>
-                <span className="group-badge" style={{ background: g.id === currentId ? '#F0C9B8' : '#D3EFF0', color: '#2B2420' }}>
-                  {g.name[0]}
-                </span>
+                <GroupBadge group={g} current={g.id === currentId} />
                 <span className="grow col min0">
                   <span className={`ellipsis ${g.id === currentId ? 'strong' : 'medium'}`}>{g.name}</span>
                   <span className="small muted ellipsis">

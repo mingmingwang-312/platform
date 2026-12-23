@@ -4,6 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties(prefix = "moim")
 data class MoimProperties(
+    /** 화면 주소. 카카오톡 메시지의 버튼이 이 주소로 열린다. */
+    val siteUrl: String = "https://gruping-iota.vercel.app",
     val uploadDir: String = "./uploads",
     val imageStore: String = "file",
     val corsOrigins: List<String> = listOf("http://localhost:5173"),
@@ -20,7 +22,12 @@ data class MoimProperties(
     data class Kakao(
         val restApiKey: String = "",
         val clientSecret: String = "",
+        /** 카카오톡 메시지 알림. 카카오 콘솔에서 동의항목(친구 목록, 메시지 전송)을 켠 뒤에 true로 바꾼다. */
+        val messageEnabled: Boolean = false,
+        val authUrl: String = "https://kauth.kakao.com",
+        val apiUrl: String = "https://kapi.kakao.com",
     ) {
         val enabled: Boolean get() = restApiKey.isNotBlank()
+        val messageAvailable: Boolean get() = enabled && messageEnabled
     }
 }

@@ -23,3 +23,5 @@ services:
         sync: false # 카카오 로그인을 쓸 때만
       - key: KAKAO_CLIENT_SECRET
         sync: false # 카카오 REST API 키의 클라이언트 시크릿(새 앱은 기본으로 켜져 있음)
+      - key: KAKAO_MESSAGE_ENABLED
+        value: "true" # 공지·태그 카카오톡 메시지. 카카오 콘솔 설정 순서는 README 참고

@@ -18,6 +18,8 @@ spring:
       max-request-size: 60MB
 
 moim:
+  # 화면 주소. 카카오톡 메시지의 버튼이 여는 주소로, 카카오 콘솔 [앱]>[제품 링크 관리]의 웹 도메인과 같아야 한다.
+  site-url: ${SITE_URL:https://gruping-iota.vercel.app}
   upload-dir: ./uploads
   # 사진 저장 위치: file(서버 폴더) 또는 db(데이터베이스, 클라우드 배포용)
   image-store: ${IMAGE_STORE:file}
@@ -27,6 +29,8 @@ moim:
   kakao:
     rest-api-key: ${KAKAO_REST_API_KEY:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
+    # 공지·태그 카카오톡 메시지. 콘솔에서 동의항목(friends, talk_message)을 켠 뒤 true로.
+    message-enabled: ${KAKAO_MESSAGE_ENABLED:false}
   # 휴대폰 알림(웹 푸시). 키는 비워 두면 자동으로 만들어 DB에 저장한다.
   push:
     subject: ${WEB_PUSH_SUBJECT:https://gruping-iota.vercel.app}

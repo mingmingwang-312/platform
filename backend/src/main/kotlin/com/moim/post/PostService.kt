@@ -481,6 +481,7 @@ class PostService(
         val members = access.membershipMap(post.groupId)
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
+        val rooms = access.roomNames(access.group(post.groupId), members.values)
         val byOwner = companions.findAllByPostIdOrderByOrd(postId).groupBy { it.userId }
         val dtos = all.mapNotNull { a ->
             val user = userMap[a.userId] ?: return@mapNotNull null
@@ -490,6 +491,7 @@ class PostService(
                 names.size,
                 if (me.canManage || a.userId == userId) names else emptyList(),
                 if (me.canManage) memberFee(post, a, names.size) else null,
+                rooms[a.userId],
             )
         }
         val goingCount = goingCount(postId)

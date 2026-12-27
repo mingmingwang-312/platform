@@ -463,3 +463,24 @@ fieldset { min-width: 0; }
 .calendar-dots span { width: 7px; height: 7px; border-radius: 50%; }
 .calendar-event { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border-radius: 16px; background: var(--card); }
 .calendar-bar { flex: none; align-self: stretch; width: 6px; border-radius: 3px; }
+
+/* ---------- 게시판 방의 소모임, 방 연결 ---------- */
+.meetup-row { display: flex; align-items: center; border-bottom: 1px solid var(--line-soft); }
+.meetup-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 92px; padding: 12px 16px; }
+.meetup-more { margin: 0 4px 0 -12px; }
+.meetup-row .group-badge { border-radius: 12px; }
+.meetup-row.from-room .group-badge { background: var(--peach-soft); }
+.meetup-row.past { opacity: 0.7; }
+.meetup-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.room-from { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; font-weight: 700; color: var(--terracotta-ink); }
+.room-from svg { flex: none; }
+.past-meetups { min-height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; color: var(--muted); }
+.meetup-cap { width: 96px; flex: none; }
+.meetup-hero { padding-top: 6px; }
+.meetup-hero .icon-btn { margin: 0 0 4px -14px; }
+.badge-stack { flex: none; display: flex; }
+.badge-stack .group-badge { border: 2px solid #fff; border-radius: 12px; box-sizing: content-box; }
+.badge-stack .group-badge + .group-badge { margin-left: -12px; background: var(--peach-soft); }
+.link-pick { padding-right: 16px; cursor: pointer; }
+.link-pick input { accent-color: var(--terracotta); }
+.room-pill { margin-left: 6px; }

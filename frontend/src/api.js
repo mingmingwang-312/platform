@@ -70,6 +70,14 @@ export const api = {
   invite: (code) => request('GET', `/api/invites/${code}`),
   join: (code) => request('POST', `/api/invites/${code}/join`),
 
+  meetups: (boardId) => request('GET', `/api/groups/${boardId}/meetups`),
+  openMeetup: (boardId, body) => request('POST', `/api/groups/${boardId}/meetups`, body),
+  meetup: (id) => request('GET', `/api/meetups/${id}`),
+  joinMeetup: (id) => request('POST', `/api/meetups/${id}/join`),
+  links: () => request('GET', '/api/links'),
+  saveLink: (linkId, groupIds) => (linkId ? request('PUT', `/api/links/${linkId}`, { groupIds }) : request('POST', '/api/links', { groupIds })),
+  deleteLink: (linkId) => request('DELETE', `/api/links/${linkId}`),
+
   members: (id) => request('GET', `/api/groups/${id}/members`),
   approve: (id, userId) => request('POST', `/api/groups/${id}/members/${userId}/approve`),
   reject: (id, userId) => request('POST', `/api/groups/${id}/members/${userId}/reject`),

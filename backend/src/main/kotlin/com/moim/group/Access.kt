@@ -57,5 +57,36 @@ class Access(
     fun myGroups(userId: Long): List<Group> =
         groups.findAllById(memberships.findAllByUserIdAndStatusIn(userId, listOf(MemberStatus.ACTIVE)).map { it.groupId })
 
+    /** 이 게시판 방과 연결된 다른 방들. */
+    fun linkedBoards(board: Group): List<Group> =
+        board.linkId?.let { id -> groups.findAllByLinkId(id).filter { it.id != board.id } }.orEmpty()
+
+    fun isActive(groupId: Long, userId: Long): Boolean =
+        memberships.findByGroupIdAndUserId(groupId, userId)?.status == MemberStatus.ACTIVE
+
+    /** 소모임을 연 방의 멤버가 아니면, 이 사람이 소모임을 보게 된 연결된 방. */
+    fun originBoard(meetup: Group, userId: Long): Group? {
+        val board = meetup.boardId?.let { groups.findById(it).orElse(null) } ?: return null
+        if (meetup.shared != true || isActive(board.id, userId)) return null
+        return linkedBoards(board).firstOrNull { isActive(it.id, userId) }
+    }
+
+    /** 다른 방에서 온 사람의 방 이름(userId → 방 이름). 소모임을 연 방에도 들어가 있으면 빠진다. */
+    fun roomNames(group: Group, members: Collection<Membership>): Map<Long, String> {
+        val boardId = group.boardId ?: return emptyMap()
+        val visitors = members.filter { it.fromGroupId != null }
+        if (visitors.isEmpty()) return emptyMap()
+        val insiders = activeMembers(boardId).map { it.userId }.toSet()
+        val names = groups.findAllById(visitors.mapNotNull { it.fromGroupId }.toSet()).associate { it.id to it.name }
+        return visitors.filter { it.userId !in insiders }
+            .mapNotNull { m -> names[m.fromGroupId]?.let { m.userId to it } }.toMap()
+    }
+
+    /** 모임을 지울 수 있는 사람: 그 모임의 방장, 소모임이면 연 게시판 방의 방장·부방장도. */
+    fun canDelete(group: Group, userId: Long): Boolean {
+        fun active(id: Long?) = id?.let { memberships.findByGroupIdAndUserId(it, userId) }?.takeIf { it.status == MemberStatus.ACTIVE }
+        return active(group.id)?.role == Role.OWNER || active(group.boardId)?.canManage == true
+    }
+
     fun managerIds(groupId: Long): List<Long> = activeMembers(groupId).filter { it.canManage }.map { it.userId }
 }

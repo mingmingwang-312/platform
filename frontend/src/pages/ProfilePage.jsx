@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
+import { ChevronIcon, LinkIcon } from '../components/Icons.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { RecoveryCard } from '../components/Recovery.jsx'
@@ -30,6 +31,9 @@ export default function ProfilePage() {
   const [nickname, setNickname] = useState('')
   const [groupBio, setGroupBio] = useState('')
   const [busy, setBusy] = useState(false)
+  const [boards, setBoards] = useState([]) // 내가 방장인 게시판 방
+
+  useEffect(() => { api.links().then(setBoards).catch(() => {}) }, [])
 
   useEffect(() => {
     if (!gid) return
@@ -92,6 +96,13 @@ export default function ProfilePage() {
           </section>
           <button className="btn primary" disabled={busy || !name.trim() || !(meChanged || groupChanged)}>저장</button>
         </form>
+        {boards.length > 0 && (
+          <Link to="/links" className="list-card member-row">
+            <LinkIcon width={20} height={20} />
+            <span className="col grow min0"><span className="text-15 strong">내 방 연결</span><span className="text-13 muted">연결한 방끼리 소모임을 서로 보여줘요</span></span>
+            <ChevronIcon width={18} height={18} />
+          </Link>
+        )}
         {user.guest && <RecoveryCard />}
         {user.guest && config.kakaoLogin && (
           <div className="col gap-8">

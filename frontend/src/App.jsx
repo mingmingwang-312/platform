@@ -7,8 +7,12 @@ import GroupPage from './pages/GroupPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JoinPage from './pages/JoinPage.jsx'
 import KakaoCallbackPage from './pages/KakaoCallbackPage.jsx'
+import LinkEditPage from './pages/LinkEditPage.jsx'
+import LinksPage from './pages/LinksPage.jsx'
+import MeetupPage from './pages/MeetupPage.jsx'
 import MembersPage from './pages/MembersPage.jsx'
 import MessagesPage from './pages/MessagesPage.jsx'
+import NewMeetupPage from './pages/NewMeetupPage.jsx'
 import NoticePage from './pages/NoticePage.jsx'
 import NotificationsPage from './pages/NotificationsPage.jsx'
 import PastGroupsPage from './pages/PastGroupsPage.jsx'
@@ -59,6 +63,10 @@ export default function App() {
         <Route path="/g/:id/settings" element={<NeedUser><CreateGroupPage edit /></NeedUser>} />
         <Route path="/g/:id/members" element={<NeedUser><MembersPage /></NeedUser>} />
         <Route path="/g/:id/write" element={<NeedUser><WritePage /></NeedUser>} />
+        <Route path="/g/:id/meetup/new" element={<NeedUser><NewMeetupPage /></NeedUser>} />
+        <Route path="/m/:meetupId" element={<NeedUser><MeetupPage /></NeedUser>} />
+        <Route path="/links" element={<NeedUser><LinksPage /></NeedUser>} />
+        <Route path="/links/:linkId" element={<NeedUser><LinkEditPage /></NeedUser>} />
         <Route path="/g/:id/notice" element={<NeedUser><NoticePage /></NeedUser>} />
         <Route path="/g/:id/notice/:noticeId" element={<NeedUser><NoticePage /></NeedUser>} />
         <Route path="/g/:id/notices/past" element={<NeedUser><PastNoticesPage /></NeedUser>} />

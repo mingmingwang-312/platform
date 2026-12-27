@@ -99,7 +99,7 @@ export default function MembersPage() {
                   <div key={m.user.id} className="member-row">
                     <ProfileAvatar user={m.user} role={m.role} groupId={gid} size={40} />
                     <div className="col grow min0">
-                      <span className="text-15 medium ellipsis">{m.user.name}{me && ' (나)'}</span>
+                      <span className="text-15 medium ellipsis">{m.user.name}{me && ' (나)'}{m.room && <span className="pill green room-pill">{m.room}</span>}</span>
                       {unknown && <span className="text-12 warn-ink">게스트 · 누구인지 확인 필요</span>}
                       {!unknown && m.user.guest && <span className="text-12 muted">게스트</span>}
                     </div>

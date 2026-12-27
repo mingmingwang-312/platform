@@ -124,8 +124,8 @@ class PostService(
         if (pollOptions.size > 10) throw BadRequestException("투표 선택지는 10개까지 만들 수 있어요.")
 
         val isNotice = req.type == PostType.NOTICE
-        val schedule = isNotice && req.eventAt != null
-        if (schedule && req.archivePrevious) {
+        val schedule = req.type != PostType.POLL && req.eventAt != null
+        if (isNotice && schedule && req.archivePrevious) {
             posts.findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId, PostType.NOTICE, false)
                 .filter { it.isSchedule }
                 .forEach { it.archived = true; it.pinned = false }
@@ -138,7 +138,7 @@ class PostService(
                 type = req.type,
                 title = title,
                 body = body,
-                eventAt = if (isNotice) req.eventAt else null,
+                eventAt = if (schedule) req.eventAt else null,
                 attendanceEnabled = schedule && req.attendanceEnabled,
                 pinned = isNotice && req.pinned,
                 pollDeadline = if (pollOptions.isNotEmpty()) req.pollDeadline else null,
@@ -149,7 +149,7 @@ class PostService(
         savePlaces(post.id, placeList)
         options.saveAll(pollOptions.mapIndexed { i, text -> PollOption(post.id, i, text.take(100)) })
 
-        // 일정 공지를 올린 사람은 참석으로 체크해 둔다.
+        // 일정을 올린 사람은 참석으로 체크해 둔다.
         if (post.attendanceEnabled) attendances.save(Attendance(post.id, userId, AttendanceStatus.GOING))
 
         val authorName = access.displayName(groupId, userId)
@@ -168,18 +168,22 @@ class PostService(
     fun update(postId: Long, userId: Long, req: UpdatePostRequest): PostDto {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
-        if (!canEdit(post, me)) throw ForbiddenException()
+        // 게시글은 쓴 사람만 고친다. 방장·부방장은 남의 게시글을 지울 수만 있다.
+        if (if (post.type == PostType.NOTICE) !canEdit(post, me) else post.authorId != userId) throw ForbiddenException()
         val before = noticeSnapshot(post)
+        val eventBefore = eventSnapshot(post)
         req.title?.let { post.title = it.trim().takeIf(String::isNotEmpty) ?: throw BadRequestException("제목을 적어 주세요.") }
         req.body?.let { post.body = it.trim().take(4000) }
-        if (post.type == PostType.NOTICE) {
+        if (post.type == PostType.POST && post.body.isEmpty() && images.findAllByPostIdOrderByOrd(postId).isEmpty() && options.findAllByPostIdOrderByOrd(postId).isEmpty()) {
+            throw BadRequestException("내용이나 사진을 넣어 주세요.")
+        }
+        if (post.type != PostType.POLL) {
             if (req.clearEvent) {
                 post.eventAt = null
                 post.attendanceEnabled = false
             }
             req.eventAt?.let { post.eventAt = it }
             req.attendanceEnabled?.let { post.attendanceEnabled = it && post.eventAt != null }
-            req.pinned?.let { post.pinned = it }
             req.companionsAllowed?.let { post.companionsAllowed = it }
             if (req.clearFee) clearFee(post)
             req.fee?.let { applyFee(post, it) }
@@ -188,6 +192,16 @@ class PostService(
                 places.flush()
                 savePlaces(post.id, cleanPlaces(it))
             }
+        }
+        if (post.type == PostType.POST && eventBefore[0] != null && eventSnapshot(post) != eventBefore) {
+            val going = attendances.findAllByPostId(postId).filter { it.status == AttendanceStatus.GOING }.map { it.userId }
+            val active = access.activeMembers(post.groupId).map { it.userId }.toSet()
+            val what = if (post.eventAt == null) "일정을 뺐어요" else "일정을 바꿨어요"
+            notify.notify(going.filter(active::contains), NotificationType.MENTION, post.groupId, post.id, userId,
+                "${access.displayName(post.groupId, userId)}님이 참석하는 글의 $what: ${eventTitle(post)}")
+        }
+        if (post.type == PostType.NOTICE) {
+            req.pinned?.let { post.pinned = it }
             // 내용·일정·장소가 실제로 바뀌었을 때만 멤버에게 알린다(고정만 바꾼 경우 등은 조용히).
             if (req.notifyAll && noticeSnapshot(post) != before) {
                 val others = access.activeMembers(post.groupId).map { it.userId }
@@ -199,7 +213,16 @@ class PostService(
 
     private fun noticeSnapshot(post: Post): List<Any?>? =
         if (post.type != PostType.NOTICE) null
-        else listOf(post.title, post.body, post.eventAt, post.feeAmount, post.feeBank, post.feeAccount, post.feeHolder, post.feePayLink, places.findAllByPostIdOrderByOrd(post.id).map { listOf(it.label, it.name, it.address, it.time, it.memo) })
+        else listOf(post.title, post.body) + eventSnapshot(post)
+
+    /** 일정·회비·장소. 첫 값은 일정 날짜다. */
+    private fun eventSnapshot(post: Post): List<Any?> = listOf(
+        post.eventAt, post.feeAmount, post.feeBank, post.feeAccount, post.feeHolder, post.feePayLink,
+        places.findAllByPostIdOrderByOrd(post.id).map { listOf(it.label, it.name, it.address, it.time, it.memo) },
+    )
+
+    /** 제목이 없는 게시글은 내용 앞부분을 일정 이름으로 쓴다. */
+    private fun eventTitle(post: Post): String = post.title ?: preview(post.body).ifBlank { "모임 일정" }
 
     @Transactional
     fun delete(postId: Long, userId: Long) {
@@ -308,10 +331,10 @@ class PostService(
         val me = access.member(post.groupId, userId)
         val group = access.group(post.groupId)
         access.open(group)
-        if (!post.attendanceEnabled || post.archived) throw BadRequestException("참석 체크를 받지 않는 공지예요.")
+        requireAttendanceOpen(post)
         val existing = attendances.findByPostIdAndUserId(postId, userId)
         if (status == AttendanceStatus.GOING && existing?.status != AttendanceStatus.GOING) {
-            val cap = group.capacity
+            val cap = capacityOf(post, group)
             if (cap != null && goingCount(postId) >= cap) throw ConflictException("정원이 다 찼어요.")
         }
         if (status == null && (existing?.feeConfirmedCount ?: 0) > 0) {
@@ -344,7 +367,8 @@ class PostService(
     /** 모임을 나가면 아직 지나지 않은 일정의 참석 체크를 지운다. */
     @Transactional
     fun clearUpcomingAttendance(groupId: Long, userId: Long) {
-        currentSchedule(groupId)?.let { s ->
+        val upcoming = posts.findAllByGroupIdAndTypeAndEventAtGreaterThanEqual(groupId, PostType.POST, nowKst().toLocalDate().atStartOfDay())
+        (listOfNotNull(currentSchedule(groupId)) + upcoming).forEach { s ->
             companions.deleteAllByPostIdAndUserId(s.id, userId)
             attendances.findByPostIdAndUserId(s.id, userId)?.let(attendances::delete)
         }
@@ -357,7 +381,7 @@ class PostService(
         val me = access.member(post.groupId, userId)
         val group = access.group(post.groupId)
         access.open(group)
-        if (!post.attendanceEnabled || post.archived) throw BadRequestException("참석 체크를 받지 않는 공지예요.")
+        requireAttendanceOpen(post)
         if (attendances.findByPostIdAndUserId(postId, userId)?.status != AttendanceStatus.GOING) throw BadRequestException("먼저 참석해요를 눌러 주세요.")
         val clean = names.map { it.trim() }.filter { it.isNotEmpty() }
         if (clean.any { it.length > 20 }) throw BadRequestException("이름은 20자까지 쓸 수 있어요.")
@@ -365,7 +389,7 @@ class PostService(
         val added = clean.size - companions.findAllByPostIdAndUserIdOrderByOrd(postId, userId).size
         if (added > 0) {
             if (post.companionsAllowed != true) throw BadRequestException("동반인을 받지 않는 일정이에요.")
-            val cap = group.capacity
+            val cap = capacityOf(post, group)
             if (cap != null && goingCount(postId) + added > cap) throw ConflictException("남은 자리가 모자라요.")
         }
         companions.deleteAllByPostIdAndUserId(postId, userId)
@@ -376,7 +400,7 @@ class PostService(
 
     // ---------- 회비 ----------
 
-    /** 송금 완료를 누르거나 취소한다. 실제 입금 여부는 운영진이 확인한다. 일정이 지난 뒤에도 할 수 있다. */
+    /** 송금 완료를 누르거나 취소한다. 실제 입금 여부는 관리하는 사람이 확인한다. 일정이 지난 뒤에도 할 수 있다. */
     @Transactional
     fun setFeeSent(postId: Long, userId: Long, sent: Boolean): PostDto {
         val post = find(postId)
@@ -386,11 +410,11 @@ class PostService(
         return toDto(post, access.group(post.groupId), me, access.membershipMap(post.groupId))
     }
 
-    /** 운영진이 입금을 확인하거나 확인을 되돌린다. */
+    /** 관리하는 사람이 입금을 확인하거나 확인을 되돌린다. */
     @Transactional
     fun confirmFee(postId: Long, userId: Long, memberId: Long, confirmed: Boolean): AttendanceListDto {
         val post = find(postId)
-        access.manager(post.groupId, userId)
+        if (!manages(post, access.member(post.groupId, userId))) throw ForbiddenException(if (post.type == PostType.NOTICE) "방장·부방장만 할 수 있어요." else "글쓴이와 방장·부방장만 할 수 있어요.")
         if (confirmed) {
             goingWithFee(post, memberId).feeConfirmedCount = peopleOf(postId, memberId)
         } else {
@@ -458,17 +482,17 @@ class PostService(
 
     // ---------- 달력 ----------
 
-    /** 내 모임들의 일정 공지를 날짜순으로. 지난 일정도 보여 준다. */
+    /** 내 모임들의 일정(공지와 게시글)을 날짜순으로. 지난 일정도 보여 준다. */
     @Transactional(readOnly = true)
     fun calendar(userId: Long, from: LocalDate, to: LocalDate): List<CalendarEventDto> {
         if (!to.isAfter(from) || from.plusDays(62).isBefore(to)) throw BadRequestException("기간이 올바르지 않아요.")
         val groups = access.myGroups(userId).associateBy { it.id }
         if (groups.isEmpty()) return emptyList()
-        return posts.findAllByGroupIdInAndTypeAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
-            groups.keys, PostType.NOTICE, from.atStartOfDay(), to.atStartOfDay(),
+        return posts.findAllByGroupIdInAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
+            groups.keys, from.atStartOfDay(), to.atStartOfDay(),
         ).map { p ->
             CalendarEventDto(
-                p.id, p.groupId, groups.getValue(p.groupId).name, p.title, p.eventAt!!, firstPlace(p.id)?.name,
+                p.id, p.type, p.groupId, groups.getValue(p.groupId).name, eventTitle(p), p.eventAt!!, firstPlace(p.id)?.name,
                 p.attendanceEnabled, if (p.attendanceEnabled) goingCount(p.id) else 0, myAttendance(p.id, userId),
             )
         }
@@ -478,10 +502,12 @@ class PostService(
     fun attendanceList(postId: Long, userId: Long): AttendanceListDto {
         val post = find(postId)
         val me = access.member(post.groupId, userId)
+        val group = access.group(post.groupId)
+        val manages = manages(post, me)
         val members = access.membershipMap(post.groupId)
         val all = attendances.findAllByPostId(postId).sortedBy { it.updatedAt }
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        val rooms = access.roomNames(access.group(post.groupId), members.values)
+        val rooms = access.roomNames(group, members.values)
         val byOwner = companions.findAllByPostIdOrderByOrd(postId).groupBy { it.userId }
         val dtos = all.mapNotNull { a ->
             val user = userMap[a.userId] ?: return@mapNotNull null
@@ -489,8 +515,8 @@ class PostService(
             AttendeeDto(
                 UserDto.of(user, members[a.userId]), members.activeRole(a.userId), a.status,
                 names.size,
-                if (me.canManage || a.userId == userId) names else emptyList(),
-                if (me.canManage) memberFee(post, a, names.size) else null,
+                if (manages || a.userId == userId) names else emptyList(),
+                if (manages) memberFee(post, a, names.size) else null,
                 rooms[a.userId],
             )
         }
@@ -499,8 +525,8 @@ class PostService(
             dtos.filter { it.status == AttendanceStatus.GOING },
             dtos.filter { it.status == AttendanceStatus.NOT_GOING },
             goingCount,
-            access.group(post.groupId).capacity,
-            post.feeAmount?.takeIf { me.canManage }?.let { fee ->
+            capacityOf(post, group),
+            post.feeAmount?.takeIf { manages }?.let { fee ->
                 FeeTotalDto(fee, all.sumOf { it.feeConfirmedCount ?: 0 } * fee.toLong(), goingCount * fee)
             },
         )
@@ -511,6 +537,16 @@ class PostService(
     private fun find(postId: Long) = posts.findById(postId).orElseThrow { NotFoundException("글을 찾을 수 없어요.") }
 
     private fun canEdit(post: Post, me: Membership) = post.authorId == me.userId || me.canManage
+
+    /** 동반인 이름과 회비를 볼 수 있는 사람: 방장·부방장, 게시글이면 모임을 연 글쓴이도. */
+    private fun manages(post: Post, me: Membership) = me.canManage || (post.type != PostType.NOTICE && post.authorId == me.userId)
+
+    /** 모임 정원은 일정 공지에만 적용한다. 멤버가 게시글로 여는 일정에는 정원이 없다. */
+    private fun capacityOf(post: Post, group: Group) = group.capacity.takeIf { post.type == PostType.NOTICE }
+
+    private fun requireAttendanceOpen(post: Post) {
+        if (!post.takesAttendance(nowKst().toLocalDate())) throw BadRequestException("지금은 참석 체크를 받지 않아요.")
+    }
 
     private fun authorDto(userId: Long, members: Map<Long, Membership>) =
         AuthorDto(UserDto.of(access.user(userId), members[userId]), members.activeRole(userId))
@@ -574,11 +610,12 @@ class PostService(
         val attendance = if (!p.attendanceEnabled) null else AttendanceSummaryDto(
             goingCount(p.id),
             attendances.countByPostIdAndStatus(p.id, AttendanceStatus.NOT_GOING),
-            group.capacity,
+            capacityOf(p, group),
             mine?.status,
-            !p.archived && !group.ended,
+            p.takesAttendance(nowKst().toLocalDate()) && !group.ended,
             p.companionsAllowed == true,
             myCompanions,
+            manages(p, me),
         )
         val fee = p.feeAmount?.takeIf { p.attendanceEnabled }?.let {
             FeeDto(it, p.feeBank, p.feeAccount, p.feeHolder, p.feePayLink, mine?.let { a -> memberFee(p, a, myCompanions.size) })

@@ -77,7 +77,7 @@ export default function HomeCalendar({ groups }) {
         {error && <p className="error">{error}</p>}
         {!error && dayEvents.length === 0 && <div className="empty-card">이날은 일정이 없어요.</div>}
         {dayEvents.map((e) => (
-          <Link key={e.postId} to={`/g/${e.groupId}/notice/${e.postId}`} className="calendar-event">
+          <Link key={e.postId} to={e.type === 'NOTICE' ? `/g/${e.groupId}/notice/${e.postId}` : `/p/${e.postId}`} className="calendar-event">
             <span className="calendar-bar" style={{ background: colorOf(e.groupId) }} />
             <span className="col gap-2 grow min0">
               <span className="text-15 strong ellipsis">{e.title}</span>

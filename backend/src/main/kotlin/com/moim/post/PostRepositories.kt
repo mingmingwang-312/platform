@@ -8,9 +8,10 @@ interface PostRepository : JpaRepository<Post, Long> {
     fun findAllByGroupIdAndTypeInOrderByIdDesc(groupId: Long, types: Collection<PostType>): List<Post>
     fun findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId: Long, type: PostType, archived: Boolean): List<Post>
     fun findAllByGroupId(groupId: Long): List<Post>
-    fun findAllByGroupIdInAndTypeAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
-        groupIds: Collection<Long>, type: PostType, from: LocalDateTime, to: LocalDateTime,
+    fun findAllByGroupIdInAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
+        groupIds: Collection<Long>, from: LocalDateTime, to: LocalDateTime,
     ): List<Post>
+    fun findAllByGroupIdAndTypeAndEventAtGreaterThanEqual(groupId: Long, type: PostType, from: LocalDateTime): List<Post>
     fun countByGroupIdAndCreatedAtAfterAndAuthorIdNot(groupId: Long, after: Instant, authorId: Long): Long
 }
 

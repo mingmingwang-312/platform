@@ -91,9 +91,9 @@ export default function PostCard({ post, onChange, onMenu, index = 0 }) {
         {notice && <span className="notice-tag">공지</span>}
         {post.canEdit && <button className="icon-btn muted post-more" aria-label={notice ? '공지 메뉴' : '글 메뉴'} onClick={(e) => { e.stopPropagation(); onMenu(post) }}><MoreIcon /></button>}
       </div>
-      {notice && (
+      {(notice || post.eventAt) && (
         <div className="pad-x col gap-8">
-          {post.title && <h3 className="post-title">{post.title}</h3>}
+          {notice && post.title && <h3 className="post-title">{post.title}</h3>}
           {post.eventAt && (
             <span className="text-14 strong green row gap-4">
               <CalendarIcon width={16} height={16} />
@@ -107,7 +107,7 @@ export default function PostCard({ post, onChange, onMenu, index = 0 }) {
       {notice
         ? post.body && <RichText className="pad-x post-body clamp-3" text={post.body} />
         : <RichText className="pad-x post-body" lead={post.title} text={post.body} />}
-      {!notice && post.places.length > 0 && (
+      {!notice && !post.eventAt && post.places.length > 0 && (
         <span className="pad-x small muted place-chip"><PinIcon width={14} height={14} />{post.places[0].name}</span>
       )}
       {post.poll && <div className="pad-x" onClick={(e) => e.stopPropagation()}><Poll post={post} onChange={onChange} /></div>}

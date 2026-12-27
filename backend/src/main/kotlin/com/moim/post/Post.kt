@@ -19,6 +19,7 @@ enum class AttendanceStatus { GOING, NOT_GOING }
 /**
  * 모임 안의 글. 게시글·공지·투표가 모두 이 테이블에 들어간다.
  * 공지에 일정(eventAt)을 붙이면 '일정 공지'가 되어 참석 체크를 받을 수 있다.
+ * 멤버가 쓰는 게시글에도 일정을 붙일 수 있지만, 모임의 '다음 일정'이 되는 것은 일정 공지뿐이다.
  * 다음 일정 공지를 올리면 이전 일정 공지는 archived(지난 일정)로 내려간다.
  */
 @Entity
@@ -47,6 +48,9 @@ class Post(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long = 0,
 ) {
     val isSchedule: Boolean get() = type == PostType.NOTICE && eventAt != null
+
+    /** 참석을 바꿀 수 있는지. 공지는 지난 일정으로 내릴 때, 게시글은 일정 날짜가 지나면 닫힌다. */
+    fun takesAttendance(today: LocalDate): Boolean = attendanceEnabled && !archived && (type == PostType.NOTICE || !isPast(today))
 
     /** 기간(일정 날짜, 일정이 없으면 투표 마감일)이 [today]보다 앞이면 지난 공지다. 당일에는 아직 보여 준다. */
     fun isPast(today: LocalDate): Boolean = (eventAt ?: pollDeadline)?.toLocalDate()?.isBefore(today) == true

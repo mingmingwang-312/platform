@@ -37,8 +37,9 @@ export default function WritePage() {
   const [place, setPlace] = useState(null) // 게시글 위치
   const [placeSheet, setPlaceSheet] = useState(false)
   const [placeDraft, setPlaceDraft] = useState({ name: '', address: '' })
-  // 공지
-  const [withEvent, setWithEvent] = useState(true)
+  // 일정 (공지는 처음부터 켜 두고, 게시글은 쓰는 사람이 켠다)
+  const [eventOn, setEventOn] = useState(null)
+  const withEvent = eventOn ?? type === 'NOTICE'
   const [date, setDate] = useState('')
   const [time, setTime] = useState('19:00')
   const [places, setPlaces] = useState([])
@@ -46,6 +47,7 @@ export default function WritePage() {
   const [companions, setCompanions] = useState(false)
   const [withFee, setWithFee] = useState(false)
   const [fee, setFee] = useState(emptyFee)
+  // 공지
   const [archivePrevious, setArchivePrevious] = useState(true)
   const [pinned, setPinned] = useState(true)
   const [notifyAll, setNotifyAll] = useState(true)
@@ -54,6 +56,7 @@ export default function WritePage() {
   const [options, setOptions] = useState(['', ''])
   const [deadline, setDeadline] = useState('')
   const [kakaoOn, setKakaoOn] = useState(false) // 켜 뒀으면 글을 올린 뒤 카톡 보낼 친구를 고르게 한다
+  const [keepsEmptyBody, setKeepsEmptyBody] = useState(false) // 수정할 글에 사진이나 투표가 있으면 내용이 없어도 된다
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -69,13 +72,15 @@ export default function WritePage() {
       setType(p.type)
       setTitle(p.title ?? '')
       setBody(p.body)
-      setWithEvent(!!p.eventAt)
+      setEventOn(!!p.eventAt)
       if (p.eventAt) {
         setDate(p.eventAt.slice(0, 10))
         setTime(p.eventAt.slice(11, 16))
       }
-      setPlaces(p.places)
-      setAttendance(!!p.attendance)
+      if (p.type === 'POST' && !p.eventAt) setPlace(p.places[0] ?? null)
+      else setPlaces(p.places)
+      setKeepsEmptyBody(p.images.length > 0 || !!p.poll)
+      setAttendance(!p.eventAt || !!p.attendance)
       setPinned(p.pinned)
       setCompanions(!!p.attendance?.companionsAllowed)
       if (p.fee) {
@@ -106,30 +111,44 @@ export default function WritePage() {
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(pos + sep.length, pos + sep.length) })
   }
 
+  // 게시글에 붙인 위치는 일정을 켜면 일정 장소로, 끄면 다시 글의 위치로 옮긴다.
+  const toggleEvent = (on) => {
+    setEventOn(on)
+    if (type !== 'POST') return
+    if (on && place) {
+      setPlaces([place])
+      setPlace(null)
+    } else if (!on && places[0]?.name?.trim()) {
+      setPlace(places[0])
+    }
+  }
+
   const setPlaceField = (i, k, v) => setPlaces((list) => list.map((p, j) => (j === i ? { ...p, [k]: v } : p)))
 
   const submit = async () => {
     setError('')
     const pollOptions = options.map((o) => o.trim()).filter(Boolean)
     const poll = withPoll && !editId
-    if (type === 'POST' && !body.trim() && photos.length === 0 && !poll) return setError('내용이나 사진을 넣어 주세요.')
+    if (type === 'POST' && !body.trim() && photos.length === 0 && !poll && !keepsEmptyBody) return setError('내용이나 사진을 넣어 주세요.')
     if (type === 'NOTICE' && !title.trim()) return setError('공지 제목을 적어 주세요.')
-    if (type === 'NOTICE' && withEvent && !date) return setError('일정 날짜를 골라 주세요.')
-    const checks = type === 'NOTICE' && withEvent && attendance
+    if (withEvent && !date) return setError('일정 날짜를 골라 주세요.')
+    const checks = withEvent && attendance
     const feeBody = checks && withFee ? { ...fee, amount: Number(fee.amount) } : null
     if (feeBody && !feeBody.amount) return setError('1인 회비를 적어 주세요.')
     if (feeBody && !fee.account.trim() && !fee.payLink.trim()) return setError('회비를 받을 계좌번호를 적어 주세요.')
     if (poll && pollOptions.length < 2) return setError('투표 선택지를 두 개 이상 적어 주세요.')
     setBusy(true)
     try {
-      const eventAt = type === 'NOTICE' && withEvent ? `${date}T${time || '00:00'}` : null
+      const eventAt = withEvent ? `${date}T${time || '00:00'}` : null
       const cleanPlaces = places.filter((p) => p.name?.trim()).map((p, i) => ({ ...p, label: places.length > 1 || p.label ? (p.label || placeLabel(i)) : null }))
+      const postPlaces = type === 'NOTICE' || withEvent ? cleanPlaces : place ? [place] : []
       if (editId) {
         await api.updatePost(editId, {
-          title, body, eventAt, clearEvent: !eventAt, places: cleanPlaces, attendanceEnabled: attendance, pinned, notifyAll,
+          ...(type === 'NOTICE' && { title, pinned, notifyAll }),
+          body, eventAt, clearEvent: !eventAt, places: postPlaces, attendanceEnabled: checks,
           companionsAllowed: checks && companions, fee: feeBody, clearFee: !feeBody,
         })
-        navigate(`/g/${gid}/notice/${editId}`, { replace: true })
+        navigate(type === 'NOTICE' ? `/g/${gid}/notice/${editId}` : `/p/${editId}`, { replace: true })
         return
       }
       const imageUrls = photos.length ? (await api.upload(photos.map((p) => p.file))).urls : []
@@ -139,8 +158,8 @@ export default function WritePage() {
         body,
         imageUrls,
         eventAt,
-        places: type === 'NOTICE' ? cleanPlaces : place ? [place] : [],
-        attendanceEnabled: attendance,
+        places: postPlaces,
+        attendanceEnabled: checks,
         companionsAllowed: checks && companions,
         fee: feeBody,
         archivePrevious,
@@ -158,7 +177,7 @@ export default function WritePage() {
     }
   }
 
-  const heading = editId ? '공지 수정' : type === 'NOTICE' ? '공지 쓰기' : '게시글 쓰기'
+  const heading = editId ? (type === 'NOTICE' ? '공지 수정' : '게시글 수정') : type === 'NOTICE' ? '공지 쓰기' : '게시글 쓰기'
   const submitLabel = editId ? '저장' : type === 'POST' ? '올리기' : '등록'
 
   const photoSection = photos.length > 0 && (
@@ -198,6 +217,53 @@ export default function WritePage() {
     </div>
   )
 
+  const eventFields = (
+    <fieldset className="settings">
+      <legend className="field-label">
+        <label className="check"><input type="checkbox" checked={withEvent} onChange={(e) => toggleEvent(e.target.checked)} />모임 일정 붙이기</label>
+      </legend>
+      {withEvent && (
+        <>
+          <div className="row gap-8">
+            <label className="field grow">날짜<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <label className="field grow">시간<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          </div>
+          <div className="col gap-8">
+            <span className="text-14 medium">장소</span>
+            {places.length === 0 && <span className="text-14 muted">아직 미정</span>}
+            {places.map((p, i) => (
+              <div key={i} className="place-edit">
+                <div className="row between">
+                  <span className="text-13 strong green">{places.length > 1 ? placeLabel(i) : '장소'}</span>
+                  <button type="button" className="text-btn muted text-13" onClick={() => setPlaces(places.filter((_, j) => j !== i))}>빼기</button>
+                </div>
+                <input value={p.name} onChange={(e) => setPlaceField(i, 'name', e.target.value)} placeholder="장소 이름 (예: 강남 볼링장)" aria-label="장소 이름" maxLength={100} />
+                <input value={p.address ?? ''} onChange={(e) => setPlaceField(i, 'address', e.target.value)} placeholder="주소 (선택)" aria-label="주소" maxLength={200} />
+                <input value={p.time ?? ''} onChange={(e) => setPlaceField(i, 'time', e.target.value)} placeholder={i === 0 ? '끝나는 시간 (선택, 예: 오후 10:00)' : '시작 시간 (선택, 예: 오후 10:00)'} aria-label="시간" maxLength={50} />
+              </div>
+            ))}
+            {places.length < 5 && (
+              <button type="button" className="btn ghost dashed" onClick={() => setPlaces([...places, { name: '', address: '', time: '' }])}>
+                + {places.length === 0 ? '장소 추가' : '장소 하나 더 (2차 등)'}
+              </button>
+            )}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={attendance} onChange={(e) => setAttendance(e.target.checked)} />
+            참석 체크 받기
+          </label>
+          {attendance && (
+            <>
+              <label className="check"><input type="checkbox" checked={companions} onChange={(e) => setCompanions(e.target.checked)} />동반인 데려올 수 있어요</label>
+              <label className="check"><input type="checkbox" checked={withFee} onChange={(e) => setWithFee(e.target.checked)} />회비 받기</label>
+              {withFee && <FeeFields fee={fee} onChange={setFee} />}
+            </>
+          )}
+        </>
+      )}
+    </fieldset>
+  )
+
   return (
     <div className="page">
       <header className="topbar">
@@ -229,18 +295,18 @@ export default function WritePage() {
             <label className="sr-only" htmlFor="post-body">글 내용</label>
             <MentionTextarea id="post-body" textareaRef={bodyRef} rows={5} value={body} onChange={setBody} members={members} meId={user.id}
               placeholder="모임 사람들과 나누고 싶은 이야기를 적어 주세요. @로 멤버를 태그할 수 있어요." className="plain-textarea" maxLength={4000} />
-            {photoSection}
-            {place && (
+            {!editId && photoSection}
+            {place && !withEvent && (
               <span className="place-chip text-14">
                 <PinIcon width={16} height={16} />{place.name}
                 <button type="button" className="icon-btn small" aria-label="위치 빼기" onClick={() => setPlace(null)}><CloseIcon width={14} height={14} /></button>
               </span>
             )}
             <div className="write-tools">
-              <button type="button" className="icon-btn" aria-label="사진 첨부" onClick={() => fileRef.current.click()} disabled={photos.length >= MAX_PHOTOS}><PhotoIcon /></button>
+              {!editId && <button type="button" className="icon-btn" aria-label="사진 첨부" onClick={() => fileRef.current.click()} disabled={photos.length >= MAX_PHOTOS}><PhotoIcon /></button>}
               <button type="button" className="icon-btn strong text-18" aria-label="멤버 태그" onClick={insertAt}>@</button>
-              <button type="button" className="icon-btn" aria-label="위치 첨부" onClick={() => setPlaceSheet(true)}><PinIcon /></button>
-              <button type="button" className={`icon-btn ${withPoll ? 'green' : ''}`} aria-label={withPoll ? '투표 빼기' : '투표 추가'} aria-pressed={withPoll} onClick={() => setWithPoll(!withPoll)}><PollIcon /></button>
+              {!withEvent && <button type="button" className="icon-btn" aria-label="위치 첨부" onClick={() => setPlaceSheet(true)}><PinIcon /></button>}
+              {!editId && <button type="button" className={`icon-btn ${withPoll ? 'green' : ''}`} aria-label={withPoll ? '투표 빼기' : '투표 추가'} aria-pressed={withPoll} onClick={() => setWithPoll(!withPoll)}><PollIcon /></button>}
             </div>
             {withPoll && (
               <fieldset className="settings col gap-8">
@@ -252,6 +318,7 @@ export default function WritePage() {
                 {pollFields}
               </fieldset>
             )}
+            {eventFields}
           </>
         )}
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden onChange={addPhotos} />
@@ -274,50 +341,7 @@ export default function WritePage() {
                 )}
               </>
             )}
-            <fieldset className="settings">
-              <legend className="field-label">
-                <label className="check"><input type="checkbox" checked={withEvent} onChange={(e) => setWithEvent(e.target.checked)} />모임 일정 붙이기</label>
-              </legend>
-              {withEvent && (
-                <>
-                  <div className="row gap-8">
-                    <label className="field grow">날짜<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-                    <label className="field grow">시간<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-                  </div>
-                  <div className="col gap-8">
-                    <span className="text-14 medium">장소</span>
-                    {places.length === 0 && <span className="text-14 muted">아직 미정</span>}
-                    {places.map((p, i) => (
-                      <div key={i} className="place-edit">
-                        <div className="row between">
-                          <span className="text-13 strong green">{places.length > 1 ? placeLabel(i) : '장소'}</span>
-                          <button type="button" className="text-btn muted text-13" onClick={() => setPlaces(places.filter((_, j) => j !== i))}>빼기</button>
-                        </div>
-                        <input value={p.name} onChange={(e) => setPlaceField(i, 'name', e.target.value)} placeholder="장소 이름 (예: 강남 볼링장)" aria-label="장소 이름" maxLength={100} />
-                        <input value={p.address ?? ''} onChange={(e) => setPlaceField(i, 'address', e.target.value)} placeholder="주소 (선택)" aria-label="주소" maxLength={200} />
-                        <input value={p.time ?? ''} onChange={(e) => setPlaceField(i, 'time', e.target.value)} placeholder={i === 0 ? '끝나는 시간 (선택, 예: 오후 10:00)' : '시작 시간 (선택, 예: 오후 10:00)'} aria-label="시간" maxLength={50} />
-                      </div>
-                    ))}
-                    {places.length < 5 && (
-                      <button type="button" className="btn ghost dashed" onClick={() => setPlaces([...places, { name: '', address: '', time: '' }])}>
-                        + {places.length === 0 ? '장소 추가' : '장소 하나 더 (2차 등)'}
-                      </button>
-                    )}
-                  </div>
-                  <label className="check">
-                    <input type="checkbox" checked={attendance} onChange={(e) => setAttendance(e.target.checked)} />
-                    참석 체크 받기
-                  </label>
-                  {attendance && (
-                    <>
-                      <label className="check"><input type="checkbox" checked={companions} onChange={(e) => setCompanions(e.target.checked)} />동반인 데려올 수 있어요</label>
-                      <label className="check"><input type="checkbox" checked={withFee} onChange={(e) => setWithFee(e.target.checked)} />회비 받기</label>
-                      {withFee && <FeeFields fee={fee} onChange={setFee} />}
-                    </>
-                  )}
-                </>
-              )}
-            </fieldset>
+            {eventFields}
             <div className="toggle-list">
               {!editId && withEvent && prevSchedule && (
                 <label className="toggle-row">

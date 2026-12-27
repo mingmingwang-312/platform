@@ -40,6 +40,7 @@ data class MeetupDto(
     val boardName: String,
     val myStatus: MemberStatus?,
     val mine: Boolean,
+    val canDelete: Boolean,
     /** 끝났거나 날짜가 지난 소모임. */
     val past: Boolean,
     val ended: Boolean,
@@ -173,6 +174,7 @@ class MeetupService(
             boardName = boardName,
             myStatus = me?.status,
             mine = hostId == userId,
+            canDelete = access.canDelete(g, userId),
             past = isPast(g),
             ended = g.ended,
             createdAt = g.createdAt,

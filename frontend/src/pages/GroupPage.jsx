@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import Drawer from '../components/Drawer.jsx'
 import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UserIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
+import MeetupMenu from '../components/MeetupMenu.jsx'
 import MeetupRow from '../components/MeetupRow.jsx'
 import PostCard from '../components/PostCard.jsx'
 import PostMenu from '../components/PostMenu.jsx'
@@ -89,6 +90,7 @@ export default function GroupPage() {
   const [group, setGroup] = useState(null)
   const [posts, setPosts] = useState(null)
   const [meetups, setMeetups] = useState([]) // 게시판 방에서만 채워진다
+  const [pickedMeetup, setPickedMeetup] = useState(null)
   const [showPast, setShowPast] = useState(false)
   const [writeMenu, setWriteMenu] = useState(false)
   const [filter, setFilter] = useState('')
@@ -231,13 +233,13 @@ export default function GroupPage() {
         {filter === 'meetup' && (
           <>
             {upcoming.length === 0 && <div className="empty-feed">진행 중인 소모임이 없어요. 연필 버튼으로 열어 보세요.</div>}
-            {upcoming.map((m) => <MeetupRow key={m.id} m={m} />)}
+            {upcoming.map((m) => <MeetupRow key={m.id} m={m} onMenu={setPickedMeetup} />)}
             {pastMeetups.length > 0 && (
               <button className="past-meetups" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
                 지난 소모임 {pastMeetups.length}개<ChevronIcon width={18} height={18} dir={showPast ? 'down' : 'right'} />
               </button>
             )}
-            {showPast && pastMeetups.map((m) => <MeetupRow key={m.id} m={m} />)}
+            {showPast && pastMeetups.map((m) => <MeetupRow key={m.id} m={m} onMenu={setPickedMeetup} />)}
           </>
         )}
         {posts?.length === 0 && feed.length === 0 && (
@@ -245,7 +247,7 @@ export default function GroupPage() {
             {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
           </div>
         )}
-        {feed.map(({ key, post, meetup }, i) => meetup ? <MeetupRow key={key} m={meetup} /> : <PostCard key={key} post={post} index={i} onChange={updatePost} onMenu={(p) => { setPicked(p); setPostMenu(true) }} />)}
+        {feed.map(({ key, post, meetup }, i) => meetup ? <MeetupRow key={key} m={meetup} onMenu={setPickedMeetup} /> : <PostCard key={key} post={post} index={i} onChange={updatePost} onMenu={(p) => { setPicked(p); setPostMenu(true) }} />)}
       </main>
 
       <nav className="bottom-nav" aria-label="모임 메뉴">
@@ -268,6 +270,10 @@ export default function GroupPage() {
 
       <Drawer open={drawer} onClose={() => setDrawer(false)} currentId={gid} />
 
+      {pickedMeetup && (
+        <MeetupMenu meetup={pickedMeetup} onClose={() => setPickedMeetup(null)}
+          onDeleted={(m) => { setPickedMeetup(null); setMeetups((list) => list.filter((x) => x.id !== m.id)) }} />
+      )}
       {picked && <PostMenu key={picked.id} post={picked} open={postMenu} onClose={() => setPostMenu(false)} onDeleted={removed} />}
 
       <Sheet open={writeMenu} onClose={() => setWriteMenu(false)} title="무엇을 올릴까요?">

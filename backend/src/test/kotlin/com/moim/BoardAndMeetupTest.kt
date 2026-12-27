@@ -135,6 +135,30 @@ class BoardAndMeetupTest {
     }
 
     @Test
+    fun boardOwnerCanDeleteMeetupsOpenedThere() {
+        val (owner, _) = guest("방장")
+        val (manager, managerId) = guest("부방장")
+        val (host, _) = guest("수빈")
+        val (otherOwner, _) = guest("다른 방장")
+        val b = board(owner, "B방")
+        val bid = b["id"].asLong()
+        board(otherOwner, "남의 방")
+        join(b, manager); join(b, host)
+        call(PUT, "/api/groups/$bid/members/$managerId/role", owner, """{"role":"MANAGER"}""", 204)
+        val mid = meetup(bid, host, "토요일 볼링", dated)["id"].asLong()
+        fun canDelete(token: String) = call(GET, "/api/groups/$bid/meetups", token)[0]["canDelete"].asBoolean()
+        assertTrue(canDelete(owner) && canDelete(host))
+        assertFalse(canDelete(manager))
+        call(DELETE, "/api/groups/$mid", manager, expect = 403)
+        call(DELETE, "/api/groups/$mid", otherOwner, expect = 403)
+        // 참여하지 않은 게시판 방장은 지울 수만 있고, 소모임 안은 여전히 못 본다
+        call(GET, "/api/groups/$mid", owner, expect = 403)
+        call(DELETE, "/api/groups/$mid", owner, expect = 204)
+        assertEquals(emptyList<String>(), names(bid, host))
+        call(GET, "/api/groups/$bid", host)
+    }
+
+    @Test
     fun onlyMyOwnBoardsCanBeLinked() {
         val (owner, _) = guest("방장")
         val (other, otherId) = guest("다른 방장")

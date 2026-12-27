@@ -221,11 +221,12 @@ class GroupService(
         if (g.autoEndAt?.isBefore(LocalDateTime.now(KST)) == true) g.autoEndAt = null
     }
 
-    /** 방장이 모임을 지우면 글·사진 기록까지 모두 지운다. 게시판 방에서 연 소모임은 따로 남는다. */
+    /** 방장이 모임을 지우면 글·사진 기록까지 모두 지운다. 게시판 방에서 연 소모임은 따로 남는다. 소모임은 게시판 방의 방장도 지울 수 있다. */
     @Transactional
     fun delete(groupId: Long, userId: Long) {
-        access.owner(groupId, userId)
-        meetups.detachBoard(access.group(groupId))
+        val g = access.group(groupId)
+        if (!access.canDelete(g, userId)) throw ForbiddenException("방장만 할 수 있어요.")
+        meetups.detachBoard(g)
         postService.deleteAllInGroup(groupId)
         notifications.deleteAllByGroupId(groupId)
         messages.deleteAllByGroupId(groupId)

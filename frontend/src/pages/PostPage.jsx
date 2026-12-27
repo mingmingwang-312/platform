@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.js'
 import KakaoSend from '../components/KakaoSend.jsx'
+import EventSections from '../components/EventSections.jsx'
 import Comments from '../components/Comments.jsx'
 import { MoreIcon, PinIcon, CommentIcon } from '../components/Icons.jsx'
 import ImageCarousel from '../components/ImageCarousel.jsx'
@@ -44,11 +45,12 @@ export default function PostPage() {
             {post.title && <h2 className="pad-x post-title">{post.title}</h2>}
             <ImageCarousel urls={post.images} />
             {post.body && <RichText className="pad-x post-body" text={post.body} />}
-            {post.places[0] && (
+            {!post.eventAt && post.places[0] && (
               <a className="pad-x small muted place-chip" href={mapSearchUrl(post.places[0])} target="_blank" rel="noreferrer">
                 <PinIcon width={14} height={14} />{post.places[0].name}
               </a>
             )}
+            {post.eventAt && <EventSections post={post} setPost={setPost} />}
             {post.poll && <div className="pad-x"><Poll post={post} onChange={setPost} /></div>}
             <div className="pad-x actions">
               <LikeButton post={post} onChange={setPost} />

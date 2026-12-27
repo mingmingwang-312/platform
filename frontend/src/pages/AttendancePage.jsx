@@ -64,7 +64,7 @@ export default function AttendancePage() {
     }
   }
 
-  const total = data?.feeTotal // 방장·부방장에게만 온다
+  const total = data?.feeTotal // 관리하는 사람에게만 온다
   const byStatus = (status) => data.going.filter((a) => a.fee?.status === status)
   const row = (right) => (a) => <Row key={a.user.id} a={a} groupId={groupId} right={right?.(a)} />
   const confirmButton = (primary) => (a) => (

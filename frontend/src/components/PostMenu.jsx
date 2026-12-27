@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import Sheet, { SheetAction } from './Sheet.jsx'
 import { useToast } from './Toast.jsx'
 
-/** 글·공지의 점 세 개 메뉴. 고칠 수 있는 사람(쓴 사람, 방장·부방장)에게만 연다. */
+/** 글·공지의 점 세 개 메뉴. 쓴 사람과 방장·부방장에게만 연다. 게시글 수정은 쓴 사람만 한다. */
 export default function PostMenu({ post, open, onClose, onDeleted, children }) {
   const navigate = useNavigate()
   const toast = useToast()
+  const { user: me } = useAuth()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const notice = post.type === 'NOTICE'
@@ -31,7 +33,7 @@ export default function PostMenu({ post, open, onClose, onDeleted, children }) {
   return (
     <>
       <Sheet open={open} onClose={onClose} title={notice ? '공지' : '글'}>
-        {notice && <SheetAction onClick={() => navigate(`/g/${post.groupId}/write?edit=${post.id}`)}>수정</SheetAction>}
+        {(notice || post.author.user.id === me?.id) && <SheetAction onClick={() => navigate(`/g/${post.groupId}/write?edit=${post.id}`)}>수정</SheetAction>}
         {children}
         <SheetAction danger onClick={() => { onClose(); setAsking(true) }}>삭제</SheetAction>
       </Sheet>

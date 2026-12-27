@@ -77,11 +77,12 @@ class KakaoPostService(
     }
 
     private fun text(post: Post, mentioned: Boolean): String {
+        val event = post.eventAt?.format(EVENT_FORMAT)?.let { "일정: $it" }
         if (post.type == PostType.NOTICE) {
-            return listOfNotNull("공지: ${post.title}", post.eventAt?.format(EVENT_FORMAT)?.let { "일정: $it" }).joinToString("\n")
+            return listOfNotNull("공지: ${post.title}", event).joinToString("\n")
         }
         val preview = listOfNotNull(post.title, post.body).joinToString(" ").replace(Regex("\\s+"), " ").trim().ifEmpty { "사진" }
-        return (if (mentioned) "글에서 회원님을 태그했어요: " else "새 글: ") + preview.take(PREVIEW)
+        return listOfNotNull((if (mentioned) "글에서 회원님을 태그했어요: " else "새 글: ") + preview.take(PREVIEW), event).joinToString("\n")
     }
 
     companion object {

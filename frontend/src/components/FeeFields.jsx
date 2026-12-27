@@ -53,7 +53,7 @@ export default function FeeFields({ fee, onChange }) {
         </label>
         <button type="button" className="btn dashed" onClick={() => fileRef.current.click()}><PhotoIcon width={18} height={18} />송금 QR 이미지에서 가져오기</button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={readImage} />
-        {qrError ? <p className="error" role="alert">{qrError}</p> : <p className="text-13 muted">링크를 넣으면 공지에 카카오페이로 보내기 버튼이 보여요.</p>}
+        {qrError ? <p className="error" role="alert">{qrError}</p> : <p className="text-13 muted">링크를 넣으면 카카오페이로 보내기 버튼이 보여요.</p>}
       </div>
     </div>
   )

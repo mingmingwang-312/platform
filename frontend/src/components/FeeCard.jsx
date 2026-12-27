@@ -12,8 +12,8 @@ const STATUS = {
   CONFIRMED: { label: '입금 확인됨', className: 'green' },
 }
 
-/** 일정 공지의 회비: 계좌 복사 → 카카오페이로 보내기(링크가 있을 때) → 송금 완료. */
-export default function FeeCard({ post, setPost, manager }) {
+/** 일정의 회비: 계좌 복사 → 카카오페이로 보내기(링크가 있을 때) → 송금 완료. */
+export default function FeeCard({ post, setPost }) {
   const toast = useToast()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -91,12 +91,12 @@ export default function FeeCard({ post, setPost, manager }) {
       )}
       {status === 'SENT' && (
         <>
-          <p className="text-14 lh">송금 완료로 표시했어요. 방장이 입금을 확인하면 끝나요. 아직 보내지 않았다면 취소해 주세요.</p>
+          <p className="text-14 lh">송금 완료로 표시했어요. {post.type === 'NOTICE' ? '방장이' : '글쓴이가'} 입금을 확인하면 끝나요. 아직 보내지 않았다면 취소해 주세요.</p>
           <button type="button" className="btn ghost full" onClick={() => setSent(false, '송금 완료를 취소했어요.')} disabled={busy}>송금 완료 취소</button>
         </>
       )}
       {!mine && <p className="text-14 muted">참석해요를 누르면 송금 완료를 표시할 수 있어요.</p>}
-      {manager && <Link to={`/p/${post.id}/attendance`} className="text-14 link fee-manage">입금 확인하기</Link>}
+      {post.attendance.canManage && <Link to={`/p/${post.id}/attendance`} className="text-14 link fee-manage">입금 확인하기</Link>}
       {asking && (
         <ConfirmDialog title="정말 송금을 완료했나요?" okLabel="확인" onOk={() => setSent(true, '송금 완료로 표시했어요.')} onCancel={() => setAsking(false)}>
           {won(mine.amount)}을 보냈다면 확인을 눌러 주세요.

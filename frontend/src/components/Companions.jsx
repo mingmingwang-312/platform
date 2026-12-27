@@ -11,7 +11,7 @@ export function CompanionAvatar({ name, size = 28 }) {
 
 /**
  * 참석 카드 아래의 동반인 목록. 내가 데려오는 사람은 빼거나 더할 수 있다.
- * others([{ owner, name }])는 다른 멤버의 동반인으로, 서버가 방장·부방장에게만 보내고 보기만 한다.
+ * others([{ owner, name }])는 다른 멤버의 동반인으로, 서버가 관리하는 사람(방장·부방장, 게시글이면 글쓴이도)에게만 보내고 보기만 한다.
  */
 export default function Companions({ post, setPost, others }) {
   const toast = useToast()

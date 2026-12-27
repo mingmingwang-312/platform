@@ -134,6 +134,71 @@ class FeeAndCalendarTest {
         assertTrue(call(POST, url, owner, notice(""), 201)["fee"].isNull)
     }
 
+    /** 멤버도 게시글에 일정을 붙여 참석·동반인·회비를 받는다. */
+    @Test
+    fun memberPostWithEvent() {
+        val (owner, _) = guest("지훈")
+        val (subin, _) = guest("수빈")
+        val (minjae, minjaeId) = guest("민재")
+        val (haeun, _) = guest("하은")
+        val g = call(POST, "/api/groups", owner, """{"name":"강남 볼링","capacity":4}""", 201)
+        val gid = g["id"].asLong()
+        val main = call(POST, "/api/groups/$gid/posts", owner, notice(""), 201)["id"].asLong()
+        listOf(subin, minjae, haeun).forEach { call(POST, "/api/invites/${g["inviteCode"].asString()}/join", it) }
+        fun write(extra: String, expect: Int = 201) = call(POST, "/api/groups/$gid/posts", subin,
+            """{"type":"POST","body":"금요일에 저녁 먹어요","attendanceEnabled":true$extra}""", expect)
+        val dated = ""","eventAt":"2099-12-18T19:00","places":[{"name":"을지로"}],"companionsAllowed":true$fee"""
+
+        // 일정이 없으면 참석도 없고, 일정을 붙이면 쓴 사람이 참석으로 들어간다
+        assertTrue(write("")["attendance"].isNull)
+        val post = write(dated)
+        val p = "/api/posts/${post["id"].asLong()}"
+        assertEquals("GOING", post["attendance"]["myStatus"].asString())
+        assertTrue(post["attendance"]["canManage"].asBoolean())
+
+        // 모임의 다음 일정(공지)은 그대로 남는다
+        assertEquals(main, call(GET, "/api/groups/$gid", subin)["next"]["postId"].asLong())
+        assertTrue(!call(GET, "/api/posts/$main", owner)["archived"].asBoolean())
+
+        // 모임 정원(4명)은 적용하지 않는다
+        val joined = call(PUT, "$p/attendance", minjae, """{"status":"GOING"}""")
+        assertTrue(joined["attendance"]["capacity"].isNull)
+        assertTrue(!joined["attendance"]["canManage"].asBoolean())
+        assertEquals(6, call(PUT, "$p/companions", minjae, """{"names":["가","나","다","라"]}""")["attendance"]["going"].asInt())
+        call(PUT, "$p/fee", minjae, """{"sent":true}""")
+
+        // 동반인 이름과 회비는 글쓴이와 방장만 보고, 입금도 이들만 확인한다
+        fun seen(token: String) = call(GET, "$p/attendance", token).let { it["feeTotal"].isNull to it["going"].toList().sumOf { a -> a["companions"].size() } }
+        assertEquals(false to 4, seen(subin))
+        assertEquals(false to 4, seen(owner))
+        assertEquals(true to 0, seen(haeun))
+        call(PUT, "$p/attendance/$minjaeId/fee", haeun, """{"confirmed":true}""", 403)
+        assertEquals(125000, call(PUT, "$p/attendance/$minjaeId/fee", subin, """{"confirmed":true}""")["feeTotal"]["collected"].asInt())
+        call(PUT, "/api/posts/$main/attendance/$minjaeId/fee", subin, """{"confirmed":true}""", 403)
+
+        // 달력에는 제목 대신 내용이 나온다
+        val event = call(GET, "/api/calendar?from=2099-12-01&to=2100-01-01", haeun)[0]
+        assertEquals("POST", event["type"].asString())
+        assertEquals("금요일에 저녁 먹어요", event["title"].asString())
+
+        // 게시글은 쓴 사람만 고치고, 일정이 바뀌면 참석하는 사람에게만 알린다
+        fun alerts(token: String) = call(GET, "/api/notifications", token).toList().count { "일정을" in it["text"].asString() }
+        call(PATCH, p, owner, """{"body":"바꿈"}""", 403)
+        call(PATCH, p, subin, """{"body":" "}""", 400)
+        call(PATCH, p, subin, """{"body":"토요일에 저녁 먹어요"}""")
+        assertEquals(0, alerts(minjae))
+        call(PATCH, p, subin, """{"eventAt":"2099-12-19T19:00"}""")
+        assertEquals(listOf(1, 0, 0), listOf(alerts(minjae), alerts(haeun), alerts(subin)))
+
+        // 모임을 나가면 참석에서 빠지고, 날짜가 지난 글은 참석을 닫는다
+        call(POST, "/api/groups/$gid/leave", minjae, expect = 204)
+        assertEquals(1, call(GET, p, subin)["attendance"]["going"].asInt())
+        val past = write(""","eventAt":"2020-01-02T19:00"""")
+        assertTrue(!past["attendance"]["open"].asBoolean())
+        call(PUT, "/api/posts/${past["id"].asLong()}/attendance", haeun, """{"status":"GOING"}""", 400)
+        assertTrue(call(PATCH, p, subin, """{"clearEvent":true,"clearFee":true}""")["attendance"].isNull)
+    }
+
     /** 방장·부방장은 모든 글을, 멤버는 자기 글만 삭제한다. */
     @Test
     fun deletePosts() {

@@ -31,6 +31,8 @@ data class AttendanceSummaryDto(
     val open: Boolean,
     val companionsAllowed: Boolean,
     val myCompanions: List<String>,
+    /** 동반인 이름을 모두 보고 입금을 확인할 수 있는지. 방장·부방장, 게시글이면 글쓴이도. */
+    val canManage: Boolean,
 )
 
 /** WAITING: 아직 송금 전, SENT: 본인이 송금 완료를 누름, CONFIRMED: 운영진이 입금 확인. */
@@ -130,7 +132,7 @@ data class CompanionsRequest(val names: List<String> = emptyList())
 data class FeeSentRequest(val sent: Boolean)
 data class FeeConfirmRequest(val confirmed: Boolean)
 
-/** companions(이름)는 방장·부방장과 데려오는 본인에게만 주고, 다른 멤버는 companionCount(인원)만 본다. fee는 방장·부방장에게만 준다. */
+/** companions(이름)는 관리하는 사람(방장·부방장, 게시글이면 글쓴이도)과 데려오는 본인에게만 주고, 다른 멤버는 companionCount(인원)만 본다. fee는 관리하는 사람에게만 준다. */
 data class AttendeeDto(
     val user: UserDto,
     val role: Role?,
@@ -147,12 +149,13 @@ data class AttendanceListDto(
     val notGoing: List<AttendeeDto>,
     val goingCount: Long,
     val capacity: Int?,
-    /** 방장·부방장에게만 준다. */
+    /** 관리하는 사람에게만 준다. */
     val feeTotal: FeeTotalDto?,
 )
 
 data class CalendarEventDto(
     val postId: Long,
+    val type: PostType,
     val groupId: Long,
     val groupName: String,
     val title: String?,

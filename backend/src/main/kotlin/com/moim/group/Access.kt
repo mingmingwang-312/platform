@@ -82,9 +82,10 @@ class Access(
             .mapNotNull { m -> names[m.fromGroupId]?.let { m.userId to it } }.toMap()
     }
 
-    /** 모임을 지울 수 있는 사람: 그 모임의 방장, 소모임이면 연 게시판 방의 방장도. */
-    fun canDelete(group: Group, userId: Long): Boolean = listOfNotNull(group.id, group.boardId).any { id ->
-        memberships.findByGroupIdAndUserId(id, userId)?.let { it.status == MemberStatus.ACTIVE && it.role == Role.OWNER } == true
+    /** 모임을 지울 수 있는 사람: 그 모임의 방장, 소모임이면 연 게시판 방의 방장·부방장도. */
+    fun canDelete(group: Group, userId: Long): Boolean {
+        fun active(id: Long?) = id?.let { memberships.findByGroupIdAndUserId(it, userId) }?.takeIf { it.status == MemberStatus.ACTIVE }
+        return active(group.id)?.role == Role.OWNER || active(group.boardId)?.canManage == true
     }
 
     fun managerIds(groupId: Long): List<Long> = activeMembers(groupId).filter { it.canManage }.map { it.userId }

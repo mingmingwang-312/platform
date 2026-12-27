@@ -4,7 +4,7 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 import Sheet, { SheetAction } from './Sheet.jsx'
 import { useToast } from './Toast.jsx'
 
-/** 게시판에 보이는 소모임의 점 세 개 메뉴. 연 사람과 게시판 방의 방장에게만 연다. */
+/** 게시판에 보이는 소모임의 점 세 개 메뉴. 연 사람과 게시판 방의 방장·부방장에게만 연다. */
 export default function MeetupMenu({ meetup, onClose, onDeleted }) {
   const toast = useToast()
   const [asking, setAsking] = useState(false)

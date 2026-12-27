@@ -135,22 +135,32 @@ class BoardAndMeetupTest {
     }
 
     @Test
-    fun boardOwnerCanDeleteMeetupsOpenedThere() {
+    fun boardManagersCanDeleteMeetupsOpenedThere() {
         val (owner, _) = guest("방장")
         val (manager, managerId) = guest("부방장")
         val (host, _) = guest("수빈")
-        val (otherOwner, _) = guest("다른 방장")
+        val (member, _) = guest("멤버")
+        val (aManager, aManagerId) = guest("A방 부방장")
+        val a = board(owner, "A방")
         val b = board(owner, "B방")
         val bid = b["id"].asLong()
-        board(otherOwner, "남의 방")
-        join(b, manager); join(b, host)
+        val aid = a["id"].asLong()
+        join(b, manager); join(b, host); join(b, member); join(a, aManager)
+        link(owner, aid, bid)
+        call(PUT, "/api/groups/$aid/members/$aManagerId/role", owner, """{"role":"MANAGER"}""", 204)
         call(PUT, "/api/groups/$bid/members/$managerId/role", owner, """{"role":"MANAGER"}""", 204)
-        val mid = meetup(bid, host, "토요일 볼링", dated)["id"].asLong()
-        fun canDelete(token: String) = call(GET, "/api/groups/$bid/meetups", token)[0]["canDelete"].asBoolean()
-        assertTrue(canDelete(owner) && canDelete(host))
-        assertFalse(canDelete(manager))
-        call(DELETE, "/api/groups/$mid", manager, expect = 403)
-        call(DELETE, "/api/groups/$mid", otherOwner, expect = 403)
+        fun open() = meetup(bid, host, "토요일 볼링", "$dated,\"shared\":true")["id"].asLong()
+        fun canDelete(token: String, board: Long = bid) = call(GET, "/api/groups/$board/meetups", token)[0]["canDelete"].asBoolean()
+        val first = open()
+        assertTrue(canDelete(owner) && canDelete(manager) && canDelete(host))
+        assertFalse(canDelete(member) || canDelete(aManager, aid))
+        call(DELETE, "/api/groups/$first", member, expect = 403)
+        call(DELETE, "/api/groups/$first", aManager, expect = 403)
+        call(DELETE, "/api/groups/$first", manager, expect = 204)
+        assertEquals(emptyList<String>(), names(bid, host) + names(aid, aManager))
+        // 부방장 권한은 소모임에만 닿고, 게시판 방 자체는 방장만 지운다
+        call(DELETE, "/api/groups/$bid", manager, expect = 403)
+        val mid = open()
         // 참여하지 않은 게시판 방장은 지울 수만 있고, 소모임 안은 여전히 못 본다
         call(GET, "/api/groups/$mid", owner, expect = 403)
         call(DELETE, "/api/groups/$mid", owner, expect = 204)

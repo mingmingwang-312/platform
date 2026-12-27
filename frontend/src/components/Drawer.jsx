@@ -52,6 +52,7 @@ export default function Drawer({ open, onClose, currentId }) {
                   <span className="small muted ellipsis">
                     {g.myStatus === 'PENDING' ? '입장 승인 대기 중'
                       : g.next?.eventAt ? `${shortDate(g.next.eventAt)}${g.next.attendanceEnabled ? ` · 참석 ${g.next.going}명` : ''}`
+                      : g.board ? `게시판 · 소모임 ${g.meetupCount}개 · 멤버 ${g.memberCount}명`
                       : `다음 일정 미정 · 멤버 ${g.memberCount}명`}
                   </span>
                 </span>

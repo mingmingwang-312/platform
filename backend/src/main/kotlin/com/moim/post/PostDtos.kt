@@ -138,6 +138,8 @@ data class AttendeeDto(
     val companionCount: Int,
     val companions: List<String>,
     val fee: MemberFeeDto?,
+    /** 연결된 다른 방에서 온 사람이면 그 방 이름. */
+    val room: String?,
 )
 data class FeeTotalDto(val amount: Int, val collected: Long, val expected: Long)
 data class AttendanceListDto(

@@ -16,7 +16,7 @@ function Row({ a, groupId, right }) {
       <div className="row gap-10">
         <ProfileAvatar user={a.user} role={a.role} groupId={groupId} size={36} />
         <div className="col grow min0">
-          <span className="text-15 ellipsis">{a.user.name}{a.role && a.role !== 'MEMBER' && <span className="role-tag">{roleLabel(a.role)}</span>}</span>
+          <span className="text-15 ellipsis">{a.user.name}{a.role && a.role !== 'MEMBER' && <span className="role-tag">{roleLabel(a.role)}</span>}{a.room && <span className="pill green room-pill">{a.room}</span>}</span>
           {a.fee && <span className="text-13 muted">{won(a.fee.amount)}{a.fee.people > 1 ? ` · ${a.fee.people}명` : ''}</span>}
         </div>
         {right}

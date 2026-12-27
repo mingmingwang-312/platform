@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api")
-class GroupController(private val service: GroupService) {
+class GroupController(private val service: GroupService, private val meetups: MeetupService) {
 
     @GetMapping("/groups")
     fun mine(@LoginUser userId: Long) = service.myGroups(userId)
@@ -52,6 +52,38 @@ class GroupController(private val service: GroupService) {
 
     @PostMapping("/groups/{groupId}/invite/rotate")
     fun rotate(@LoginUser userId: Long, @PathVariable groupId: Long) = service.rotateInvite(groupId, userId)
+
+    // ---------- 게시판 방의 소모임 ----------
+
+    @GetMapping("/groups/{groupId}/meetups")
+    fun meetups(@LoginUser userId: Long, @PathVariable groupId: Long) = meetups.list(groupId, userId)
+
+    @PostMapping("/groups/{groupId}/meetups")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun openMeetup(@LoginUser userId: Long, @PathVariable groupId: Long, @RequestBody req: MeetupRequest) =
+        service.openMeetup(groupId, userId, req)
+
+    /** 참여 전에 보는 소모임 정보. 글·명단·계좌는 들어 있지 않다. */
+    @GetMapping("/meetups/{meetupId}")
+    fun meetup(@LoginUser userId: Long, @PathVariable meetupId: Long) = meetups.get(meetupId, userId)
+
+    @PostMapping("/meetups/{meetupId}/join")
+    fun joinMeetup(@LoginUser userId: Long, @PathVariable meetupId: Long) = service.joinMeetup(meetupId, userId)
+
+    // ---------- 내 방 연결 ----------
+
+    @GetMapping("/links")
+    fun links(@LoginUser userId: Long) = meetups.myBoards(userId)
+
+    @PostMapping("/links")
+    fun createLink(@LoginUser userId: Long, @RequestBody req: LinkRequest) = meetups.link(userId, null, req.groupIds)
+
+    @PutMapping("/links/{linkId}")
+    fun updateLink(@LoginUser userId: Long, @PathVariable linkId: String, @RequestBody req: LinkRequest) =
+        meetups.link(userId, linkId, req.groupIds)
+
+    @DeleteMapping("/links/{linkId}")
+    fun deleteLink(@LoginUser userId: Long, @PathVariable linkId: String) = meetups.deleteLink(userId, linkId)
 
     @GetMapping("/invites/{code}")
     fun invite(@LoginUser userId: Long?, @PathVariable code: String) = service.invite(code, userId)

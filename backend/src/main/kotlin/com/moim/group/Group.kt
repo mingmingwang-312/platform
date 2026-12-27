@@ -45,6 +45,21 @@ class Group(
     @Column(length = 200)
     var icon: String? = null,
 
+    /** 종료 없이 계속 쓰는 게시판 방인지. 이 방 안에서 소모임을 연다. 예전 모임은 null(게시판 아님). */
+    @Column(name = "is_board")
+    val board: Boolean? = null,
+
+    /** 소모임이면 그 소모임을 연 게시판 방. 혼자 있는 모임은 null. */
+    var boardId: Long? = null,
+
+    /** 소모임을 연결된 다른 방 게시판에도 보여 줄지. */
+    @Column(name = "shared_to_linked")
+    var shared: Boolean? = null,
+
+    /** 게시판 방의 연결. 같은 값을 가진 방끼리 서로 연결돼 있다(한 방은 한 연결에만 들어간다). */
+    @Column(length = 36)
+    var linkId: String? = null,
+
     @Column(nullable = false)
     val createdAt: Instant = Instant.now(),
 
@@ -87,6 +102,9 @@ class Membership(
     @Column(length = 30)
     var bio: String? = null,
 
+    /** 연결된 다른 방에서 소모임에 들어왔으면 그 방. */
+    var fromGroupId: Long? = null,
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 ) {
@@ -95,6 +113,9 @@ class Membership(
 
 interface GroupRepository : JpaRepository<Group, Long> {
     fun findByInviteCode(code: String): Group?
+    fun findAllByBoardId(boardId: Long): List<Group>
+    fun findAllByBoardIdInAndSharedTrue(boardIds: Collection<Long>): List<Group>
+    fun findAllByLinkId(linkId: String): List<Group>
 }
 
 interface MembershipRepository : JpaRepository<Membership, Long> {

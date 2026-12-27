@@ -34,6 +34,12 @@ export function shortEvent(s) {
   return `${shortDate(s)} ${h}시${m}`
 }
 
+/** 12/21 (토) 오후 7:00 */
+export function shortDateTime(s) {
+  const d = parseLocal(s)
+  return d ? `${shortDate(s)} ${timeText(d)}` : ''
+}
+
 export function dayText(s) {
   const d = parseLocal(s)
   if (!d) return ''

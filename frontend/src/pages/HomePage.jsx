@@ -28,7 +28,10 @@ export function GroupCard({ g }) {
         </span>
       </div>
       <div className="col gap-4 text-14 muted">
-        {g.next?.eventAt ? (
+        {g.boardName && <span>{g.boardName}의 소모임</span>}
+        {g.board && !g.next?.eventAt ? (
+          <span>{g.meetupCount > 0 ? `진행 중인 소모임 ${g.meetupCount}개` : '게시판 방'}</span>
+        ) : g.next?.eventAt ? (
           <>
             <span>다음 일정 · {eventText(g.next.eventAt)}</span>
             {g.next.placeName && <span>{g.next.placeName}</span>}
@@ -44,7 +47,7 @@ export function GroupCard({ g }) {
             <span className="text-14 medium">참석 {g.next.going}{g.capacity ? ` / ${g.capacity}` : ''}명</span>
           </span>
         ) : (
-          <span className="text-14 medium">멤버 {g.memberCount}명 · {g.capacity ? `정원 ${g.capacity}명` : '정원 없음'}</span>
+          <span className="text-14 medium">멤버 {g.memberCount}명{g.board ? '' : g.capacity ? ` · 정원 ${g.capacity}명` : ' · 정원 없음'}</span>
         )}
         {g.mentioned ? <span className="pill accent">@나</span> : g.newPosts > 0 && <span className="pill accent">새 글 {g.newPosts}</span>}
       </div>

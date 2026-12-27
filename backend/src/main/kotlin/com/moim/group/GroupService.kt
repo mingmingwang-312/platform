@@ -11,6 +11,8 @@ import com.moim.notify.NotificationRepository
 import com.moim.notify.NotificationType
 import com.moim.notify.NotifyService
 import com.moim.post.AttendanceStatus
+import com.moim.post.CreatePostRequest
+import com.moim.post.PlaceDto
 import com.moim.post.PostRepository
 import com.moim.post.PostService
 import com.moim.post.PostType
@@ -30,6 +32,10 @@ data class GroupRequest(
     val approvalRequired: Boolean = false,
     /** 보내지 않으면(null) 그대로 두고, 빈 글자를 보내면 지운다. */
     val icon: String? = null,
+    /** 종료 없는 게시판 방으로 만들지. 만들 때만 정한다. */
+    val board: Boolean = false,
+    /** 소모임을 연결된 방에도 보여 줄지. 보내지 않으면(null) 그대로 둔다. */
+    val shared: Boolean? = null,
 )
 
 data class ScheduleDto(
@@ -69,11 +75,21 @@ data class GroupDto(
     val inviteCode: String?,
     val notices: List<NoticeBriefDto>?,
     val createdAt: Instant,
+    /** 종료 없는 게시판 방인지. */
+    val board: Boolean,
+    /** 게시판 방에서 지금 볼 수 있는 진행 중인 소모임 수. */
+    val meetupCount: Int,
+    /** 소모임이면 연 방 이름. */
+    val boardName: String?,
+    /** 소모임을 연결된 방에도 보여 주는지. */
+    val shared: Boolean,
+    /** 게시판 방(소모임이면 연 방)과 연결된 방 이름들. 멤버에게만 준다. */
+    val linkedRooms: List<String>,
 )
 
 data class MyGroupsDto(val active: List<GroupDto>, val ended: List<GroupDto>)
 
-data class MemberDto(val user: UserDto, val role: Role, val status: MemberStatus, val joinedAt: Instant)
+data class MemberDto(val user: UserDto, val role: Role, val status: MemberStatus, val joinedAt: Instant, val room: String?)
 data class MembersDto(val members: List<MemberDto>, val pending: List<MemberDto>)
 data class JoinResult(val groupId: Long, val status: MemberStatus, val attending: Boolean)
 data class RoleRequest(val role: Role)
@@ -90,6 +106,7 @@ class GroupService(
     private val messages: DirectMessageRepository,
     private val notify: NotifyService,
     private val access: Access,
+    private val meetups: MeetupService,
 ) {
     private val random = SecureRandom()
 
@@ -110,15 +127,51 @@ class GroupService(
         val group = Group(
             name = cleanName(req.name),
             intro = req.intro?.trim()?.take(500)?.takeIf { it.isNotEmpty() },
-            capacity = cleanCapacity(req.capacity),
-            autoEndAt = req.autoEndAt,
+            capacity = if (req.board) null else cleanCapacity(req.capacity),
+            autoEndAt = if (req.board) null else req.autoEndAt,
             approvalRequired = req.approvalRequired,
             inviteCode = newCode(),
             ownerId = userId,
             icon = req.icon?.let(::cleanIcon),
+            board = req.board,
         )
         groups.save(group)
         val m = memberships.save(Membership(group.id, userId, Role.OWNER, MemberStatus.ACTIVE))
+        return toDto(group, m, detail = true)
+    }
+
+    /** 게시판 방에서 소모임을 연다. 소모임도 하나의 모임방이고, 날짜를 정했으면 첫 일정 공지까지 같이 올린다. */
+    @Transactional
+    fun openMeetup(boardId: Long, userId: Long, req: MeetupRequest): GroupDto {
+        access.member(boardId, userId)
+        val board = access.group(boardId)
+        if (board.board != true) throw BadRequestException("소모임은 게시판 방에서만 열 수 있어요.")
+        if (req.eventAt != null && req.eventAt.toLocalDate().isBefore(nowKst().toLocalDate())) throw BadRequestException("지난 날짜로는 열 수 없어요.")
+        val place = req.placeName?.trim()?.takeIf { it.isNotEmpty() }
+        if (place != null && req.eventAt == null) throw BadRequestException("장소를 정하려면 날짜도 골라 주세요.")
+        val group = groups.save(
+            Group(
+                name = cleanName(req.name),
+                intro = req.intro?.trim()?.take(500)?.takeIf { it.isNotEmpty() },
+                capacity = cleanCapacity(req.capacity),
+                autoEndAt = null,
+                approvalRequired = false,
+                inviteCode = newCode(),
+                ownerId = userId,
+                boardId = boardId,
+                shared = req.shared && board.linkId != null,
+            ),
+        )
+        val m = memberships.save(Membership(group.id, userId, Role.OWNER, MemberStatus.ACTIVE))
+        if (req.eventAt != null) {
+            postService.create(
+                group.id, userId,
+                CreatePostRequest(
+                    type = PostType.NOTICE, title = group.name, body = group.intro ?: "", eventAt = req.eventAt,
+                    places = listOfNotNull(place?.let { PlaceDto(name = it) }), attendanceEnabled = true,
+                ),
+            )
+        }
         return toDto(group, m, detail = true)
     }
 
@@ -134,8 +187,11 @@ class GroupService(
         val g = access.group(groupId)
         g.name = cleanName(req.name)
         g.intro = req.intro?.trim()?.take(500)?.takeIf { it.isNotEmpty() }
-        g.capacity = cleanCapacity(req.capacity)
-        g.autoEndAt = req.autoEndAt
+        if (g.board != true) {
+            g.capacity = cleanCapacity(req.capacity)
+            g.autoEndAt = req.autoEndAt
+        }
+        if (g.boardId != null) req.shared?.let { on -> g.shared = on && access.group(g.boardId!!).linkId != null }
         g.approvalRequired = req.approvalRequired
         req.icon?.let { g.icon = cleanIcon(it) }
         return toDto(g, m, detail = true)
@@ -153,6 +209,7 @@ class GroupService(
     fun end(groupId: Long, userId: Long) {
         access.owner(groupId, userId)
         val g = access.group(groupId)
+        if (g.board == true) throw BadRequestException("게시판 방은 종료가 없어요.")
         if (g.endedAt == null) g.endedAt = Instant.now()
     }
 
@@ -164,10 +221,11 @@ class GroupService(
         if (g.autoEndAt?.isBefore(LocalDateTime.now(KST)) == true) g.autoEndAt = null
     }
 
-    /** 방장이 모임을 지우면 글·사진 기록까지 모두 지운다. */
+    /** 방장이 모임을 지우면 글·사진 기록까지 모두 지운다. 게시판 방에서 연 소모임은 따로 남는다. */
     @Transactional
     fun delete(groupId: Long, userId: Long) {
         access.owner(groupId, userId)
+        meetups.detachBoard(access.group(groupId))
         postService.deleteAllInGroup(groupId)
         notifications.deleteAllByGroupId(groupId)
         messages.deleteAllByGroupId(groupId)
@@ -184,6 +242,7 @@ class GroupService(
                 .firstOrNull()
                 ?: throw BadRequestException("혼자 남은 모임은 나갈 수 없어요. 모임을 끝내거나 지워 주세요.")
             next.role = Role.OWNER
+            meetups.unlink(access.group(groupId)) // 연결은 방장이 같은 방끼리만
             notify.notify(listOf(next.userId), NotificationType.ROLE, groupId, null, null, "${access.group(groupId).name} 모임의 방장이 됐어요.")
         }
         m.status = MemberStatus.LEFT
@@ -203,6 +262,14 @@ class GroupService(
     @Transactional
     fun join(code: String, userId: Long): JoinResult {
         val g = groups.findByInviteCode(code) ?: throw NotFoundException("초대 링크가 올바르지 않거나 만료됐어요.")
+        return enter(g, userId)
+    }
+
+    /** 게시판에서 본 소모임에 들어간다. 그 소모임에만 들어가고 게시판 방 멤버가 되지는 않는다. */
+    @Transactional
+    fun joinMeetup(meetupId: Long, userId: Long): JoinResult = enter(meetups.visible(meetupId, userId), userId)
+
+    private fun enter(g: Group, userId: Long): JoinResult {
         if (g.ended) throw ForbiddenException("끝난 모임이에요.")
         val user = access.user(userId)
         val existing = memberships.findByGroupIdAndUserId(g.id, userId)
@@ -214,14 +281,18 @@ class GroupService(
         m.status = status
         m.joinedAt = Instant.now()
         m.lastReadAt = Instant.now()
+        m.fromGroupId = access.originBoard(g, userId)?.id
         memberships.save(m)
 
         if (status == MemberStatus.PENDING) {
             notify.notify(access.managerIds(g.id), NotificationType.JOIN_REQUEST, g.id, null, userId, "${m.nickname ?: user.name}님이 ${g.name} 모임에 들어오고 싶어 해요.")
             return JoinResult(g.id, status, false)
         }
-        return JoinResult(g.id, status, postService.autoAttend(g, userId))
+        return JoinResult(g.id, status, autoAttend(g, userId))
     }
+
+    /** 게시판 방은 들어와도 구경만 하고, 모임·소모임은 들어오면 다음 일정에 참석으로 체크한다. */
+    private fun autoAttend(g: Group, userId: Long) = g.board != true && postService.autoAttend(g, userId)
 
     @Transactional
     fun rotateInvite(groupId: Long, userId: Long): GroupDto {
@@ -247,7 +318,8 @@ class GroupService(
         val me = access.member(groupId, userId)
         val all = memberships.findAllByGroupId(groupId)
         val userMap = users.findAllById(all.map { it.userId }).associateBy { it.id }
-        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId), m), m.role, m.status, m.joinedAt)
+        val rooms = access.roomNames(access.group(groupId), all)
+        fun dto(m: Membership) = MemberDto(UserDto.of(userMap.getValue(m.userId), m), m.role, m.status, m.joinedAt, rooms[m.userId])
         val active = all.filter { it.status == MemberStatus.ACTIVE }
             .sortedWith(compareBy<Membership> { it.role.ordinal }.thenBy { it.joinedAt })
             .map(::dto)
@@ -265,7 +337,7 @@ class GroupService(
             m.status = MemberStatus.ACTIVE
             m.joinedAt = Instant.now()
             m.lastReadAt = Instant.now()
-            val attending = if (!g.ended) postService.autoAttend(g, targetId) else false
+            val attending = if (!g.ended) autoAttend(g, targetId) else false
             val extra = if (attending) " 다음 일정에 참석으로 체크했어요." else ""
             notify.notify(listOf(targetId), NotificationType.APPROVED, groupId, null, userId, "${g.name} 모임에 들어왔어요.$extra")
         } else {
@@ -283,6 +355,7 @@ class GroupService(
             Role.OWNER -> {
                 access.member(groupId, userId).role = Role.MANAGER
                 m.role = Role.OWNER
+                meetups.unlink(access.group(groupId)) // 연결은 방장이 같은 방끼리만
                 notify.notify(listOf(targetId), NotificationType.ROLE, groupId, null, userId, "${access.group(groupId).name} 모임의 방장이 됐어요.")
             }
             Role.MANAGER -> {
@@ -315,6 +388,7 @@ class GroupService(
             )
         }
         val canManage = m?.canManage == true
+        val home = g.boardId?.let { groups.findById(it).orElse(null) } ?: g.takeIf { it.board == true }
         val notices = if (!detail) null else posts.findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(g.id, PostType.NOTICE, false)
             .filter { it.pinned && !it.isPast(nowKst().toLocalDate()) }
             .sortedWith(compareByDescending<com.moim.post.Post> { it.isSchedule }.thenByDescending { it.id })
@@ -342,6 +416,11 @@ class GroupService(
             inviteCode = if (active) g.inviteCode else null,
             notices = notices,
             createdAt = g.createdAt,
+            board = g.board == true,
+            meetupCount = if (active && g.board == true) meetups.countOpen(g) else 0,
+            boardName = if (g.boardId != null) home?.name else null,
+            shared = g.shared == true,
+            linkedRooms = if (active && home != null) access.linkedBoards(home).map { it.name } else emptyList(),
         )
     }
 

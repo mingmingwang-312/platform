@@ -68,10 +68,10 @@ export default function JoinPage() {
         ) : (
           <>
             <div className="info-card">
-              <div className="row gap-8 text-15"><CalendarIcon width={18} height={18} />{next?.eventAt ? `다음 일정 · ${eventText(next.eventAt)}` : '다음 일정 · 미정'}</div>
+              {!(g.board && !next) && <div className="row gap-8 text-15"><CalendarIcon width={18} height={18} />{next?.eventAt ? `다음 일정 · ${eventText(next.eventAt)}` : '다음 일정 · 미정'}</div>}
               {next?.placeName && <div className="row gap-8 text-15"><PinIcon width={18} height={18} />{next.placeName}</div>}
               <div className="text-14 muted">
-                {next?.attendanceEnabled ? `${next.going}명 참석 중${left != null ? ` · 남은 자리 ${left}` : ''}` : `멤버 ${g.memberCount}명`}
+                {next?.attendanceEnabled && !g.board ? `${next.going}명 참석 중${left != null ? ` · 남은 자리 ${left}` : ''}` : `멤버 ${g.memberCount}명`}
               </div>
             </div>
 
@@ -83,7 +83,8 @@ export default function JoinPage() {
               </div>
             ) : (
               <>
-                {next?.attendanceEnabled && (
+                {g.board && <div className="hint-box text-13">들어오면 이 방의 공지와 글, 소모임을 볼 수 있어요. 소모임은 마음에 드는 것만 골라 참여하면 돼요.</div>}
+                {next?.attendanceEnabled && !g.board && (
                   <div className="hint-box text-13">
                     {left === 0 ? '이번 일정은 정원이 다 찼어요. 들어와서 다음 일정을 기다려 주세요.'
                       : '들어오면 다음 일정에 참석으로 체크돼요. 못 가게 되면 일정 공지에서 \'못 가요\'를 누르세요.'}

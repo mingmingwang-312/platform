@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import Drawer from '../components/Drawer.jsx'
 import { BellIcon, ChevronIcon, CopyIcon, HomeIcon, LeaveIcon, LinkIcon, MegaphoneIcon, MenuIcon, MoreIcon, PencilIcon, PlusIcon, SettingsIcon, TrashIcon, UserIcon, UsersIcon, CalendarIcon } from '../components/Icons.jsx'
+import MeetupRow from '../components/MeetupRow.jsx'
 import PostCard from '../components/PostCard.jsx'
 import PostMenu from '../components/PostMenu.jsx'
 import Sheet, { SheetAction } from '../components/Sheet.jsx'
@@ -15,6 +16,7 @@ const FILTERS = [
   { key: 'notice', label: '공지' },
   { key: 'post', label: '게시글' },
 ]
+const BOARD_FILTERS = [FILTERS[0], { key: 'meetup', label: '소모임' }, ...FILTERS.slice(1)]
 const SLIDE_MS = 3500
 
 export function noticeLine(n) {
@@ -86,6 +88,9 @@ export default function GroupPage() {
   const [params, setParams] = useSearchParams()
   const [group, setGroup] = useState(null)
   const [posts, setPosts] = useState(null)
+  const [meetups, setMeetups] = useState([]) // 게시판 방에서만 채워진다
+  const [showPast, setShowPast] = useState(false)
+  const [writeMenu, setWriteMenu] = useState(false)
   const [filter, setFilter] = useState('')
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -103,11 +108,18 @@ export default function GroupPage() {
   useEffect(() => {
     setGroup(null)
     setPosts(null)
+    setMeetups([])
+    setFilter('')
     setError('')
     load()
     api.readGroup(gid).catch(() => {})
     api.unread().then((u) => setUnread((u.notifications ?? 0) + (u.messages ?? 0))).catch(() => {})
   }, [gid, load])
+
+  const isBoard = !!group?.board
+  useEffect(() => {
+    if (isBoard) api.meetups(gid).then(setMeetups).catch(() => {})
+  }, [gid, isBoard])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4)
@@ -118,6 +130,7 @@ export default function GroupPage() {
 
   useEffect(() => {
     setPosts(null)
+    if (filter === 'meetup') return
     api.feed(gid, filter).then(setPosts).catch(() => setPosts([]))
   }, [gid, filter])
 
@@ -158,6 +171,15 @@ export default function GroupPage() {
   const owner = group.myRole === 'OWNER'
   const notices = group.notices ?? []
   const first = notices[0]
+  const openMeetups = meetups.filter((m) => !m.past)
+  const pastMeetups = meetups.filter((m) => m.past)
+  // 날짜가 가까운 소모임부터, 날짜가 없으면 뒤에
+  const upcoming = [...openMeetups].sort((a, b) => (a.eventAt ?? '9999').localeCompare(b.eventAt ?? '9999'))
+  // 전체 탭: 소모임과 글을 올린 순서대로 섞는다
+  const feed = [
+    ...(posts ?? []).map((p) => ({ key: `p${p.id}`, at: p.createdAt, post: p })),
+    ...(filter === '' && posts ? openMeetups.map((m) => ({ key: `m${m.id}`, at: m.createdAt, meetup: m })) : []),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at))
   const pickFilter = (key) => {
     setFilter(key)
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
@@ -170,7 +192,7 @@ export default function GroupPage() {
           <button className="icon-btn" aria-label="모임 목록 열기" onClick={() => setDrawer(true)}><MenuIcon /></button>
           <div className="group-title">
             <h1 className="ellipsis">{group.name}</h1>
-            <span>멤버 {group.memberCount}명</span>
+            <span className="ellipsis">{group.boardName && `${group.boardName}의 소모임 · `}멤버 {group.memberCount}명</span>
           </div>
           <Link to="/notifications" className="icon-btn rel" aria-label={unread > 0 ? `알림 ${unread}개` : '알림'}>
             <BellIcon />
@@ -196,7 +218,7 @@ export default function GroupPage() {
         )}
 
         <div className="tabs" role="tablist" aria-label="글 보기">
-          {FILTERS.map((f) => (
+          {(isBoard ? BOARD_FILTERS : FILTERS).map((f) => (
             <button key={f.key} role="tab" aria-selected={filter === f.key} className={`tab ${filter === f.key ? 'on' : ''}`} onClick={() => pickFilter(f.key)}>
               {f.label}
             </button>
@@ -206,12 +228,24 @@ export default function GroupPage() {
 
       <main className="feed">
         <PushBanner />
-        {posts?.length === 0 && (
+        {filter === 'meetup' && (
+          <>
+            {upcoming.length === 0 && <div className="empty-feed">진행 중인 소모임이 없어요. 연필 버튼으로 열어 보세요.</div>}
+            {upcoming.map((m) => <MeetupRow key={m.id} m={m} />)}
+            {pastMeetups.length > 0 && (
+              <button className="past-meetups" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+                지난 소모임 {pastMeetups.length}개<ChevronIcon width={18} height={18} dir={showPast ? 'down' : 'right'} />
+              </button>
+            )}
+            {showPast && pastMeetups.map((m) => <MeetupRow key={m.id} m={m} />)}
+          </>
+        )}
+        {posts?.length === 0 && feed.length === 0 && (
           <div className="empty-feed">
             {filter === 'notice' ? '아직 공지가 없어요.' : filter ? '아직 게시글이 없어요.' : '첫 글을 올려 보세요. 사진도 좋아요.'}
           </div>
         )}
-        {posts?.map((p, i) => <PostCard key={p.id} post={p} index={i} onChange={updatePost} onMenu={(post) => { setPicked(post); setPostMenu(true) }} />)}
+        {feed.map(({ key, post, meetup }, i) => meetup ? <MeetupRow key={key} m={meetup} /> : <PostCard key={key} post={post} index={i} onChange={updatePost} onMenu={(p) => { setPicked(p); setPostMenu(true) }} />)}
       </main>
 
       <nav className="bottom-nav" aria-label="모임 메뉴">
@@ -223,7 +257,11 @@ export default function GroupPage() {
           {group.pendingCount > 0 && <span className="dot" />}
         </Link>
         <button className="nav-btn" aria-label="모임 메뉴" onClick={() => setMenu(true)}><MoreIcon /></button>
-        {!group.ended && (
+        {isBoard && filter === '' ? (
+          <button className="nav-btn nav-write" aria-label="소모임 열기 또는 글쓰기" onClick={() => setWriteMenu(true)}><PencilIcon /></button>
+        ) : filter === 'meetup' ? (
+          <Link to={`/g/${gid}/meetup/new`} className="nav-btn nav-write" aria-label="소모임 열기"><PencilIcon /></Link>
+        ) : !group.ended && (
           <Link to={`/g/${gid}/write`} className="nav-btn nav-write" aria-label="글쓰기"><PencilIcon /></Link>
         )}
       </nav>
@@ -232,6 +270,11 @@ export default function GroupPage() {
 
       {picked && <PostMenu key={picked.id} post={picked} open={postMenu} onClose={() => setPostMenu(false)} onDeleted={removed} />}
 
+      <Sheet open={writeMenu} onClose={() => setWriteMenu(false)} title="무엇을 올릴까요?">
+        <SheetAction icon={<UsersIcon />} onClick={() => navigate(`/g/${gid}/meetup/new`)}>소모임 열기</SheetAction>
+        <SheetAction icon={<PencilIcon />} onClick={() => navigate(`/g/${gid}/write`)}>글쓰기</SheetAction>
+      </Sheet>
+
       <Sheet open={menu} onClose={() => setMenu(false)} title={group.name}>
         {!group.ended && <SheetAction icon={<LinkIcon />} onClick={() => { setMenu(false); setParams({ invite: '1' }) }}>초대 링크</SheetAction>}
         <SheetAction icon={<MegaphoneIcon />} onClick={() => navigate(`/g/${gid}/notice`)}>공지 모아 보기</SheetAction>
@@ -239,7 +282,8 @@ export default function GroupPage() {
         <SheetAction icon={<UserIcon />} onClick={() => navigate(`/me?g=${gid}`)}>이 모임에서 쓸 프로필</SheetAction>
         {manager && !group.ended && <SheetAction icon={<PlusIcon />} onClick={() => navigate(`/g/${gid}/write?type=NOTICE`)}>공지 쓰기</SheetAction>}
         {owner && <SheetAction icon={<SettingsIcon />} onClick={() => navigate(`/g/${gid}/settings`)}>모임 설정</SheetAction>}
-        {owner && !group.ended && (
+        {owner && isBoard && <SheetAction icon={<LinkIcon />} onClick={() => navigate('/links')}>다른 방과 연결</SheetAction>}
+        {owner && !group.ended && !isBoard && (
           <SheetAction icon={<CalendarIcon />} onClick={() => confirm('모임을 끝낼까요? 끝난 모임은 지난 모임으로 옮겨지고 새 글을 올릴 수 없어요.') && act(() => api.endGroup(gid), load)}>
             모임 끝내기
           </SheetAction>
@@ -249,7 +293,7 @@ export default function GroupPage() {
           모임 나가기
         </SheetAction>
         {owner && (
-          <SheetAction icon={<TrashIcon />} danger onClick={() => confirm('모임을 지울까요? 글과 사진 기록이 모두 지워지고 되돌릴 수 없어요.') && act(() => api.deleteGroup(gid), () => navigate('/', { replace: true }))}>
+          <SheetAction icon={<TrashIcon />} danger onClick={() => confirm(`모임을 지울까요? 글과 사진 기록이 모두 지워지고 되돌릴 수 없어요.${isBoard ? ' 여기서 연 소모임은 지워지지 않고 따로 남아요.' : ''}`) && act(() => api.deleteGroup(gid), () => navigate('/', { replace: true }))}>
             모임 지우기
           </SheetAction>
         )}
@@ -257,7 +301,7 @@ export default function GroupPage() {
 
       <Sheet open={inviteOpen && !group.ended} onClose={() => setParams({})} title="초대 링크">
         <div className="col gap-12 pad-sheet">
-          <p className="text-14 muted lh">단톡방에 이 링크를 올리면, 링크로 들어온 사람은 다음 일정에 참석으로 체크돼요.{group.approvalRequired && ' 방장 승인 후 들어와요.'}</p>
+          <p className="text-14 muted lh">{isBoard ? '단톡방에 이 링크를 올리면 멤버들이 들어와 소모임을 볼 수 있어요.' : '단톡방에 이 링크를 올리면, 링크로 들어온 사람은 다음 일정에 참석으로 체크돼요.'}{group.approvalRequired && ' 방장 승인 후 들어와요.'}</p>
           <div className="invite-url">{inviteUrl(group.inviteCode)}</div>
           <button className="btn primary" onClick={copyInvite}><CopyIcon width={18} height={18} />링크 복사</button>
           {manager && (

@@ -6,6 +6,7 @@ import com.moim.common.ForbiddenException
 import com.moim.common.NotFoundException
 import com.moim.group.Access
 import com.moim.group.Group
+import com.moim.group.GroupRepository
 import com.moim.group.MemberStatus
 import com.moim.group.Membership
 import com.moim.notify.NotificationType
@@ -37,6 +38,8 @@ class PostService(
     private val users: UserRepository,
     private val access: Access,
     private val notify: NotifyService,
+    private val storage: ImageStorage,
+    private val groups: GroupRepository,
 ) {
 
     // ---------- 읽기 ----------
@@ -232,11 +235,39 @@ class PostService(
         deleteCascade(post)
     }
 
+    /** 모임의 글과 사진을 아이콘 사진까지 모두 지운다. */
     @Transactional
-    fun deleteAllInGroup(groupId: Long) = posts.findAllByGroupId(groupId).forEach(::deleteCascade)
+    fun deleteAllInGroup(groupId: Long) {
+        posts.findAllByGroupId(groupId).forEach(::deleteCascade)
+        val group = access.group(groupId)
+        val icon = group.icon ?: return
+        group.icon = null
+        deleteUnusedImages(listOf(icon))
+    }
+
+    /** 탈퇴하는 사람이 남긴 것을 모두 지운다: 쓴 글(사진·댓글까지), 댓글(답글까지), 참석·동반인·투표·좋아요·태그. */
+    @Transactional
+    fun deleteAllByUser(userId: Long) {
+        posts.findAllByAuthorId(userId).forEach(::deleteCascade)
+        val mine = comments.findAllByAuthorId(userId)
+        mine.filter { it.parentId == null }.forEach { comments.deleteAllByParentId(it.id) }
+        comments.deleteAll(comments.findAllByAuthorId(userId))
+        companions.deleteAllByUserId(userId)
+        attendances.deleteAllByUserId(userId)
+        votes.deleteAllByUserId(userId)
+        likes.deleteAllByUserId(userId)
+        mentions.deleteAllByUserId(userId)
+    }
+
+    /** 다른 글이나 모임 아이콘에서 쓰지 않는 사진만 파일까지 지운다. */
+    private fun deleteUnusedImages(urls: Collection<String>) = urls.toSet()
+        .filter { it.startsWith("/uploads/") && !images.existsByUrl(it) && !groups.existsByIcon(it) }
+        .forEach(storage::delete)
 
     private fun deleteCascade(post: Post) {
+        val urls = images.findAllByPostIdOrderByOrd(post.id).map { it.url }
         images.deleteAllByPostId(post.id)
+        deleteUnusedImages(urls)
         places.deleteAllByPostId(post.id)
         votes.deleteAllByPostId(post.id)
         options.deleteAllByPostId(post.id)

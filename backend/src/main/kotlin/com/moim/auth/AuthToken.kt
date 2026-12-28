@@ -23,6 +23,7 @@ class AuthToken(
 
 interface AuthTokenRepository : JpaRepository<AuthToken, String> {
     fun findAllByUserId(userId: Long): List<AuthToken>
+    fun deleteAllByUserId(userId: Long)
 }
 
 /**
@@ -45,4 +46,5 @@ class LoginHandoff(
 
 interface LoginHandoffRepository : JpaRepository<LoginHandoff, String> {
     fun deleteAllByExpiresAtBefore(time: Instant)
+    fun deleteAllByUserId(userId: Long)
 }

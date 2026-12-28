@@ -48,6 +48,7 @@ interface NotificationRepository : JpaRepository<Notification, Long> {
     fun countByUserIdAndReadFalse(userId: Long): Long
     fun existsByUserIdAndGroupIdAndTypeAndReadFalse(userId: Long, groupId: Long, type: NotificationType): Boolean
     fun deleteAllByGroupId(groupId: Long)
+    fun deleteAllByUserIdOrActorId(userId: Long, actorId: Long)
 }
 
 interface DirectMessageRepository : JpaRepository<DirectMessage, Long> {
@@ -55,4 +56,5 @@ interface DirectMessageRepository : JpaRepository<DirectMessage, Long> {
     fun findAllByReceiverIdAndReadFalse(receiverId: Long): List<DirectMessage>
     fun countByReceiverIdAndReadFalse(receiverId: Long): Long
     fun deleteAllByGroupId(groupId: Long)
+    fun deleteAllBySenderIdOrReceiverId(senderId: Long, receiverId: Long)
 }

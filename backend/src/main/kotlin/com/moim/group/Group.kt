@@ -116,6 +116,7 @@ interface GroupRepository : JpaRepository<Group, Long> {
     fun findAllByBoardId(boardId: Long): List<Group>
     fun findAllByBoardIdInAndSharedTrue(boardIds: Collection<Long>): List<Group>
     fun findAllByLinkId(linkId: String): List<Group>
+    fun existsByIcon(icon: String): Boolean
 }
 
 interface MembershipRepository : JpaRepository<Membership, Long> {
@@ -125,4 +126,5 @@ interface MembershipRepository : JpaRepository<Membership, Long> {
     fun findAllByGroupId(groupId: Long): List<Membership>
     fun countByGroupIdAndStatus(groupId: Long, status: MemberStatus): Long
     fun deleteAllByGroupId(groupId: Long)
+    fun deleteAllByUserId(userId: Long)
 }

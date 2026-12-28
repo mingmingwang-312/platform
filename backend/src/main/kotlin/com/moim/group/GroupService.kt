@@ -251,6 +251,15 @@ class GroupService(
         postService.clearUpcomingAttendance(groupId, userId)
     }
 
+    /** 탈퇴하는 사람을 모든 모임에서 뺀다. 방장이면 다음 사람에게 넘기고, 혼자 있던 모임은 지운다. */
+    @Transactional
+    fun leaveAll(userId: Long) {
+        memberships.findAllByUserIdAndStatusIn(userId, listOf(MemberStatus.ACTIVE)).map { it.groupId }.forEach { id ->
+            if (access.activeMembers(id).size > 1) leave(id, userId) else delete(id, userId)
+        }
+        memberships.deleteAllByUserId(userId)
+    }
+
     // ---------- 초대 링크 ----------
 
     @Transactional(readOnly = true)

@@ -52,6 +52,7 @@ export const api = {
   handoff: () => request('POST', '/api/auth/handoff'),
   useHandoff: (code) => request('POST', `/api/auth/handoff/${encodeURIComponent(code)}`),
   me: () => request('GET', '/api/me'),
+  withdraw: (body) => request('POST', '/api/me/withdraw', body),
   updateMe: (body) => request('PATCH', '/api/me', body),
   unread: () => request('GET', '/api/me/unread'),
 

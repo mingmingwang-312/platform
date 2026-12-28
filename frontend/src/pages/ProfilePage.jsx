@@ -114,6 +114,10 @@ export default function ProfilePage() {
           {user.guest ? '이 기기에서 나가기' : '로그아웃'}
         </button>
         {user.guest && <p className="text-12 muted lh">나가기 전에 복구 코드를 챙겨 두세요. 코드가 없으면 이 계정으로 다시 들어올 수 없어요.</p>}
+        <div className="row gap-8 center-row">
+          <Link to="/privacy" className="text-btn muted text-13 policy-link">개인정보처리방침</Link>
+          <Link to="/me/leave" className="text-btn muted text-13 policy-link">회원 탈퇴</Link>
+        </div>
       </main>
     </div>
   )

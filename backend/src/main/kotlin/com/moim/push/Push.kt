@@ -32,6 +32,7 @@ class AppSetting(
 interface PushSubscriptionRepository : JpaRepository<PushSubscription, Long> {
     fun findByEndpoint(endpoint: String): PushSubscription?
     fun findAllByUserIdIn(userIds: Collection<Long>): List<PushSubscription>
+    fun deleteAllByUserId(userId: Long)
 }
 
 interface AppSettingRepository : JpaRepository<AppSetting, String>

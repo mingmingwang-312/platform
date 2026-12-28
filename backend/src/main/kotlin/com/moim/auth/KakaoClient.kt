@@ -51,6 +51,11 @@ class KakaoClient(private val properties: MoimProperties, private val objectMapp
     fun authorize(code: String, redirectUri: String): Pair<KakaoTokens, KakaoProfile> =
         login { exchange(code, redirectUri).let { it to profile(it.accessToken) } }
 
+    /** 카카오에서 이 앱과의 연결을 끊는다. 동의 내역과 발급한 토큰이 모두 사라진다. */
+    fun unlink(accessToken: String) {
+        post("${properties.kakao.apiUrl}/v1/user/unlink", emptyMap(), accessToken)
+    }
+
     private fun <T> login(block: () -> T): T {
         if (!properties.kakao.enabled) throw BadRequestException("카카오 로그인을 사용할 수 없어요.")
         try {

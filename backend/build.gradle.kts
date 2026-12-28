@@ -16,6 +16,7 @@ java {
 }
 
 repositories {
+    maven("https://maven-central.storage-download.googleapis.com/maven2/") // settings.gradle.kts 참고
     mavenCentral()
 }
 

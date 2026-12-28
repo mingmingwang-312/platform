@@ -125,6 +125,10 @@ export const api = {
   kakaoFriends: (postId) => request('GET', `/api/posts/${postId}/kakao`),
   kakaoSend: (postId, userIds) => request('POST', `/api/posts/${postId}/kakao`, { userIds }),
 
+  adminMe: () => request('GET', '/api/admin/me'),
+  adminGroups: () => request('GET', '/api/admin/groups'),
+  adminDeleteGroup: (id) => request('DELETE', `/api/admin/groups/${id}`),
+
   pushKey: () => request('GET', '/api/push/key'),
   pushSubscribe: (sub) => request('POST', '/api/push/subscribe', { endpoint: sub.endpoint, keys: sub.keys }),
   pushUnsubscribe: (endpoint) => request('POST', '/api/push/unsubscribe', { endpoint }),

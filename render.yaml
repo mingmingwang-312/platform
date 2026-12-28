@@ -19,6 +19,8 @@ services:
       - key: CORS_ORIGINS
         # 화면(Vercel) 주소. * 는 미리보기 배포 주소용
         value: https://gruping-iota.vercel.app,https://gruping-*-vlvmfvkdl2-5685.vercel.app,http://localhost:5173
+      - key: ADMIN_USER_IDS
+        sync: false # 서비스 관리자의 계정 번호. /admin 화면에 보이는 번호를 넣는다(README 참고)
       - key: KAKAO_REST_API_KEY
         sync: false # 카카오 로그인을 쓸 때만
       - key: KAKAO_CLIENT_SECRET

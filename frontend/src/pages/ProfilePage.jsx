@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import Avatar from '../components/Avatar.jsx'
-import { ChevronIcon, LinkIcon } from '../components/Icons.jsx'
+import { ChevronIcon, LinkIcon, SettingsIcon } from '../components/Icons.jsx'
 import TopBar from '../components/TopBar.jsx'
 import { useToast } from '../components/Toast.jsx'
 import { RecoveryCard } from '../components/Recovery.jsx'
@@ -32,8 +32,10 @@ export default function ProfilePage() {
   const [groupBio, setGroupBio] = useState('')
   const [busy, setBusy] = useState(false)
   const [boards, setBoards] = useState([]) // 내가 방장인 게시판 방
+  const [admin, setAdmin] = useState(false) // 서비스 관리자
 
   useEffect(() => { api.links().then(setBoards).catch(() => {}) }, [])
+  useEffect(() => { api.adminMe().then((r) => setAdmin(r.admin)).catch(() => {}) }, [])
 
   useEffect(() => {
     if (!gid) return
@@ -100,6 +102,13 @@ export default function ProfilePage() {
           <Link to="/links" className="list-card member-row">
             <LinkIcon width={20} height={20} />
             <span className="col grow min0"><span className="text-15 strong">내 방 연결</span><span className="text-13 muted">연결한 방끼리 소모임을 서로 보여줘요</span></span>
+            <ChevronIcon width={18} height={18} />
+          </Link>
+        )}
+        {admin && (
+          <Link to="/admin" className="list-card member-row">
+            <SettingsIcon width={20} height={20} />
+            <span className="col grow min0"><span className="text-15 strong">방 관리</span><span className="text-13 muted">관리자만 보여요. 전체 방을 보고 지울 수 있어요</span></span>
             <ChevronIcon width={18} height={18} />
           </Link>
         )}

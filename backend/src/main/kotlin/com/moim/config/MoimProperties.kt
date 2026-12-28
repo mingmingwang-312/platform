@@ -9,6 +9,8 @@ data class MoimProperties(
     val uploadDir: String = "./uploads",
     val imageStore: String = "file",
     val corsOrigins: List<String> = listOf("http://localhost:5173"),
+    /** 서비스 관리자의 계정 번호(users.id)들. 숫자가 아닌 값은 무시한다. */
+    val adminUserIds: List<String> = emptyList(),
     val kakao: Kakao = Kakao(),
     val push: Push = Push(),
 ) {

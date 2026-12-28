@@ -484,3 +484,6 @@ fieldset { min-width: 0; }
 .link-pick { padding-right: 16px; cursor: pointer; }
 .link-pick input { accent-color: var(--terracotta); }
 .room-pill { margin-left: 6px; }
+
+/* ---------- 관리자: 방 관리 ---------- */
+.admin-room { align-items: flex-start; padding: 12px 4px 12px 16px; line-height: 1.45; overflow-wrap: anywhere; }

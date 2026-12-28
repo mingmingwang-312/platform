@@ -389,6 +389,12 @@ fieldset { min-width: 0; }
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 12px); max-width: 440px; width: calc(100% - 32px); padding: 12px 16px; border-radius: 12px; background: rgb(43 36 32 / 0.92); color: #fff; font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; z-index: 100; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- 개인정보처리방침, 회원 탈퇴 ---------- */
+.plain-list { margin: 0; padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; }
+.info-card.plain-list { padding-left: 34px; }
+.policy { word-break: keep-all; overflow-wrap: anywhere; }
+.policy-link { display: inline-flex; align-items: center; justify-content: center; align-self: center; text-decoration: underline; text-underline-offset: 3px; }
+
 /* ---------- 휴대폰 알림 안내 ---------- */
 .push-banner { position: relative; display: flex; align-items: flex-start; gap: 12px; background: #fff; border-radius: 16px; padding: 14px 44px 14px 14px; }
 .push-banner-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--green-soft); color: var(--text); }

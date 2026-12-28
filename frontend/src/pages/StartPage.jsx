@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { APP_NAME } from '../config.js'
@@ -14,6 +15,8 @@ export function KakaoButton({ children = '카카오로 시작하기', returnTo }
     </button>
   )
 }
+
+export const PolicyLink = () => <Link to="/privacy" className="text-btn muted text-13 policy-link">개인정보처리방침</Link>
 
 export function NameForm({ submitLabel = '시작하기', onDone }) {
   const { signIn } = useAuth()
@@ -63,6 +66,7 @@ export default function StartPage() {
         )}
         <NameForm />
         <RecoverForm />
+        <PolicyLink />
       </div>
     </div>
   )

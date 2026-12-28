@@ -72,11 +72,26 @@ export function AuthProvider({ children }) {
     setUser(user)
   }, [])
 
+  /** 이 기기에 남은 로그인 정보와 알림 구독을 지운다. */
+  const clearSession = useCallback(async () => {
+    await forgetPush()
+    tokenStore.clear()
+    setUser(null)
+  }, [])
+
   const signOut = useCallback(async () => {
     await forgetPush()
     await api.logout().catch(() => {})
     tokenStore.clear()
     setUser(null)
+  }, [])
+
+  // 카카오로 로그인한 사람이 탈퇴할 때: 카카오에서 본인을 확인하고 돌아와 KakaoCallbackPage가 탈퇴를 마친다.
+  const startKakaoLeave = useCallback(async () => {
+    const { url } = await api.kakaoUrl(`${window.location.origin}/auth/kakao`)
+    sessionStorage.setItem('moim.returnTo', '/me/leave')
+    sessionStorage.setItem('moim.kakaoFor', 'leave')
+    window.location.href = url
   }, [])
 
   const startKakao = useCallback(async (returnTo) => {
@@ -96,7 +111,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, setUser, ready, config, signIn, signOut, startKakao, startKakaoMessage }}>
+    <AuthContext.Provider value={{ user, setUser, ready, config, signIn, signOut, clearSession, startKakao, startKakaoMessage, startKakaoLeave }}>
       {children}
     </AuthContext.Provider>
   )

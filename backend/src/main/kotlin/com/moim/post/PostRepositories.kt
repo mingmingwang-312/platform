@@ -9,6 +9,7 @@ interface PostRepository : JpaRepository<Post, Long> {
     fun findAllByGroupIdAndTypeInOrderByIdDesc(groupId: Long, types: Collection<PostType>): List<Post>
     fun findAllByGroupIdAndTypeAndArchivedOrderByIdDesc(groupId: Long, type: PostType, archived: Boolean): List<Post>
     fun findAllByGroupId(groupId: Long): List<Post>
+    fun findAllByAuthorId(authorId: Long): List<Post>
     fun findAllByGroupIdInAndEventAtGreaterThanEqualAndEventAtLessThanOrderByEventAt(
         groupIds: Collection<Long>, from: LocalDateTime, to: LocalDateTime,
     ): List<Post>
@@ -45,6 +46,7 @@ interface PollVoteRepository : JpaRepository<PollVote, Long> {
     fun findAllByPostId(postId: Long): List<PollVote>
     fun findByPostIdAndUserId(postId: Long, userId: Long): PollVote?
     fun deleteAllByPostId(postId: Long)
+    fun deleteAllByUserId(userId: Long)
 }
 
 interface AttendanceRepository : JpaRepository<Attendance, Long> {
@@ -52,6 +54,7 @@ interface AttendanceRepository : JpaRepository<Attendance, Long> {
     fun findByPostIdAndUserId(postId: Long, userId: Long): Attendance?
     fun countByPostIdAndStatus(postId: Long, status: AttendanceStatus): Long
     fun deleteAllByPostId(postId: Long)
+    fun deleteAllByUserId(userId: Long)
 }
 
 interface CompanionRepository : JpaRepository<Companion, Long> {
@@ -60,6 +63,7 @@ interface CompanionRepository : JpaRepository<Companion, Long> {
     fun countByPostId(postId: Long): Long
     fun deleteAllByPostId(postId: Long)
     fun deleteAllByPostIdAndUserId(postId: Long, userId: Long)
+    fun deleteAllByUserId(userId: Long)
 }
 
 interface CommentRepository : JpaRepository<Comment, Long> {
@@ -67,6 +71,7 @@ interface CommentRepository : JpaRepository<Comment, Long> {
     fun countByPostId(postId: Long): Long
     fun deleteAllByPostId(postId: Long)
     fun deleteAllByParentId(parentId: Long)
+    fun findAllByAuthorId(authorId: Long): List<Comment>
 }
 
 interface PostLikeRepository : JpaRepository<PostLike, Long> {
@@ -74,10 +79,12 @@ interface PostLikeRepository : JpaRepository<PostLike, Long> {
     fun existsByPostIdAndUserId(postId: Long, userId: Long): Boolean
     fun deleteByPostIdAndUserId(postId: Long, userId: Long)
     fun deleteAllByPostId(postId: Long)
+    fun deleteAllByUserId(userId: Long)
 }
 
 interface PostMentionRepository : JpaRepository<PostMention, Long> {
     fun findAllByUserId(userId: Long): List<PostMention>
     fun existsByPostIdAndUserId(postId: Long, userId: Long): Boolean
     fun deleteAllByPostId(postId: Long)
+    fun deleteAllByUserId(userId: Long)
 }

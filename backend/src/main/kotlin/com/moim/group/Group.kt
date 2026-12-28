@@ -127,4 +127,5 @@ interface MembershipRepository : JpaRepository<Membership, Long> {
     fun findAllByStatus(status: MemberStatus): List<Membership>
     fun countByGroupIdAndStatus(groupId: Long, status: MemberStatus): Long
     fun deleteAllByGroupId(groupId: Long)
+    fun deleteAllByUserId(userId: Long)
 }

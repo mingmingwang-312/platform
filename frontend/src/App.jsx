@@ -8,6 +8,7 @@ import GroupPage from './pages/GroupPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JoinPage from './pages/JoinPage.jsx'
 import KakaoCallbackPage from './pages/KakaoCallbackPage.jsx'
+import LeavePage from './pages/LeavePage.jsx'
 import LinkEditPage from './pages/LinkEditPage.jsx'
 import LinksPage from './pages/LinksPage.jsx'
 import MeetupPage from './pages/MeetupPage.jsx'
@@ -19,6 +20,7 @@ import NotificationsPage from './pages/NotificationsPage.jsx'
 import PastGroupsPage from './pages/PastGroupsPage.jsx'
 import PastNoticesPage from './pages/PastNoticesPage.jsx'
 import PostPage from './pages/PostPage.jsx'
+import PrivacyPage from './pages/PrivacyPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RecoverPage from './pages/RecoverPage.jsx'
 import StartPage from './pages/StartPage.jsx'
@@ -55,6 +57,8 @@ export default function App() {
         <Route path="/join/:code" element={<JoinPage />} />
         <Route path="/auth/kakao" element={<KakaoCallbackPage />} />
         <Route path="/r/:code" element={<RecoverPage />} />
+        <Route path="/me/leave" element={<LeavePage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/new" element={<NeedUser><CreateGroupPage /></NeedUser>} />
         <Route path="/past" element={<NeedUser><PastGroupsPage /></NeedUser>} />
         <Route path="/me" element={<NeedUser><ProfilePage /></NeedUser>} />

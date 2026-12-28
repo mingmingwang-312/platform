@@ -63,7 +63,8 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="8. 문의">
-          <p>개인정보 관리는 {APP_NAME} 운영자가 맡습니다.{CONTACT && ` 문의: ${CONTACT}`}</p>
+          <p>개인정보 관리는 {APP_NAME} 운영자가 맡습니다.</p>
+          {CONTACT && <p>문의: <a href={CONTACT} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>카카오톡 오픈채팅</a> ({CONTACT})</p>}
           <p>다른 도움이 필요하면 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118)에 물어볼 수 있습니다.</p>
         </Section>
         <p className="muted">시행일: 2026년 12월 28일</p>

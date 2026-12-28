@@ -226,12 +226,18 @@ class GroupService(
     fun delete(groupId: Long, userId: Long) {
         val g = access.group(groupId)
         if (!access.canDelete(g, userId)) throw ForbiddenException("지울 수 있는 권한이 없어요.")
+        remove(g)
+    }
+
+    /** 권한을 확인하지 않고 지운다. 부르는 쪽에서 먼저 확인해야 한다. */
+    @Transactional
+    fun remove(g: Group) {
         meetups.detachBoard(g)
-        postService.deleteAllInGroup(groupId)
-        notifications.deleteAllByGroupId(groupId)
-        messages.deleteAllByGroupId(groupId)
-        memberships.deleteAllByGroupId(groupId)
-        groups.deleteById(groupId)
+        postService.deleteAllInGroup(g.id)
+        notifications.deleteAllByGroupId(g.id)
+        messages.deleteAllByGroupId(g.id)
+        memberships.deleteAllByGroupId(g.id)
+        groups.deleteById(g.id)
     }
 
     @Transactional

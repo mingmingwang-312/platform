@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { useAuth } from './auth.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
 import CreateGroupPage from './pages/CreateGroupPage.jsx'
 import GroupPage from './pages/GroupPage.jsx'
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/new" element={<NeedUser><CreateGroupPage /></NeedUser>} />
         <Route path="/past" element={<NeedUser><PastGroupsPage /></NeedUser>} />
         <Route path="/me" element={<NeedUser><ProfilePage /></NeedUser>} />
+        <Route path="/admin" element={<NeedUser><AdminPage /></NeedUser>} />
         <Route path="/notifications" element={<NeedUser><NotificationsPage /></NeedUser>} />
         <Route path="/messages" element={<NeedUser><MessagesPage /></NeedUser>} />
         <Route path="/g/:id" element={<NeedUser><GroupPage /></NeedUser>} />

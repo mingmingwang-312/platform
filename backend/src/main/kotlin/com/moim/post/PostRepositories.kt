@@ -1,6 +1,7 @@
 package com.moim.post
 
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 import java.time.LocalDateTime
 
@@ -13,11 +14,20 @@ interface PostRepository : JpaRepository<Post, Long> {
     ): List<Post>
     fun findAllByGroupIdAndTypeAndEventAtGreaterThanEqual(groupId: Long, type: PostType, from: LocalDateTime): List<Post>
     fun countByGroupIdAndCreatedAtAfterAndAuthorIdNot(groupId: Long, after: Instant, authorId: Long): Long
+
+    @Query("select p.groupId as groupId, count(p) as total from Post p group by p.groupId")
+    fun countByGroup(): List<GroupPostCount>
+}
+
+interface GroupPostCount {
+    val groupId: Long
+    val total: Long
 }
 
 interface PostImageRepository : JpaRepository<PostImage, Long> {
     fun findAllByPostIdOrderByOrd(postId: Long): List<PostImage>
     fun findAllByPostIdIn(postIds: Collection<Long>): List<PostImage>
+    fun existsByUrl(url: String): Boolean
     fun deleteAllByPostId(postId: Long)
 }
 
